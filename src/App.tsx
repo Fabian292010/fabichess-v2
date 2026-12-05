@@ -1,14 +1,49 @@
-import { useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import type { JSX } from 'react'
 import Board2D from './ui/Board2D'
+import { webglDisponible } from './ui/webgl'
 import { makeMove, newGame } from './api/tauri'
+
+// Three.js pesa ~600 KB: solo se descarga cuando se elige la vista 3D.
+const Board3D = lazy(() => import('./ui/Board3D'))
 
 const FEN_INICIAL =
   'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 
+// Clave de la preferencia de vista 3D/2D en localStorage. No hay
+// almacén de Ajustes todavía: la preferencia vive aquí de forma mínima
+// y una tarea posterior la moverá al almacén de Ajustes.
+const VISTA_KEY = 'fabichess.vistaTablero'
+
+type VistaTablero = '2d' | '3d'
+
+function leerVista(): VistaTablero {
+  try {
+    return window.localStorage.getItem(VISTA_KEY) === '3d' ? '3d' : '2d'
+  } catch {
+    return '2d'
+  }
+}
+
 export default function App(): JSX.Element {
   const [fen, setFen] = useState(FEN_INICIAL)
   const [gameId, setGameId] = useState<string | undefined>(undefined)
+  const [vista, setVista] = useState<VistaTablero>(leerVista)
+  const webgl = useMemo(() => webglDisponible(), [])
+
+  // Sin WebGL, la vista 3D no existe: se muestra 2D con aviso.
+  const vistaEfectiva: VistaTablero =
+    vista === '3d' && webgl ? '3d' : '2d'
+
+  const cambiarVista = useCallback((nueva: VistaTablero): void => {
+    setVista(nueva)
+    try {
+      window.localStorage.setItem(VISTA_KEY, nueva)
+    } catch {
+      // Sin almacenamiento (p. ej. modo privado): la preferencia solo
+      // dura la sesión; el tablero sigue funcionando.
+    }
+  }, [])
 
   useEffect(() => {
     let viva = true
@@ -47,12 +82,49 @@ export default function App(): JSX.Element {
       <p className="subtitulo">
         Entrenamiento de ajedrez: 84 días, Gambito de Dama y ataque al rey.
       </p>
-      <Board2D
-        fen={fen}
-        onMove={handleMove}
-        orientation="white"
-        gameId={gameId}
-      />
+      <div
+        className="selector-vista"
+        role="group"
+        aria-label="Vista del tablero"
+      >
+        <button
+          type="button"
+          aria-pressed={vistaEfectiva === '2d'}
+          onClick={() => cambiarVista('2d')}
+        >
+          Vista 2D
+        </button>
+        <button
+          type="button"
+          aria-pressed={vistaEfectiva === '3d'}
+          onClick={() => cambiarVista('3d')}
+        >
+          Vista 3D
+        </button>
+      </div>
+      {vista === '3d' && !webgl ? (
+        <p className="aviso-webgl" role="status">
+          Sin WebGL, el tablero se muestra en 2D.
+        </p>
+      ) : null}
+      {vistaEfectiva === '3d' ? (
+        <Suspense
+          fallback={
+            <p className="aviso-webgl" role="status">
+              Cargando tablero 3D…
+            </p>
+          }
+        >
+          <Board3D fen={fen} onMove={handleMove} gameId={gameId} />
+        </Suspense>
+      ) : (
+        <Board2D
+          fen={fen}
+          onMove={handleMove}
+          orientation="white"
+          gameId={gameId}
+        />
+      )}
       <button type="button" className="btn-primary">
         Empezar a entrenar
       </button>

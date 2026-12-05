@@ -83,8 +83,9 @@ function boardState(fen: string): {
 // Piezas por casilla desde el FEN, para la cuadrícula de testeo
 // (`data-square` / `data-piece`): chessground no expone una casilla por
 // casilla en su DOM, así que esta cuadrícula transparente (sin eventos)
-// es el gancho estable para los tests e2e.
-function piecesFromFen(fen: string): Map<string, string> {
+// es el gancho estable para los tests e2e. La exporta para que Board3D
+// la reutilice (misma lectura del FEN, sin duplicar el parser).
+export function piecesFromFen(fen: string): Map<string, string> {
   const pieces = new Map<string, string>()
   try {
     const rows = fen.split(' ')[0].split('/')

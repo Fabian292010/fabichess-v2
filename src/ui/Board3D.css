@@ -1,0 +1,50 @@
+/* Tablero 3D: tamaño, lienzo y cuadrícula de testeo. */
+
+.board3d {
+  position: relative;
+  width: min(92vw, 560px);
+  aspect-ratio: 1 / 1;
+}
+
+.board3d-lienzo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+/* Gancho de testeo: una celda por casilla, posicionada sobre el centro
+   proyectado de la casilla en pantalla (la actualiza el componente al
+   montar, al terminar de girar la cámara y al redimensionar). Sin
+   eventos: el clic cae sobre el canvas y el raycast resuelve la misma
+   casilla. Solo expone `data-square` y `data-piece` a los tests e2e. */
+.board3d-cuadricula {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.board3d-celda {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.board3d-celda [data-piece] {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Aviso de fallback sin WebGL. */
+.aviso-webgl {
+  color: var(--color-text-secundario);
+  background: var(--color-panel);
+  border: 1px solid var(--color-borde);
+  border-radius: 8px;
+  padding: 0.6rem 0.9rem;
+  margin: 0 0 0.8rem;
+  max-width: 560px;
+}
