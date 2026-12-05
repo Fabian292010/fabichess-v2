@@ -23,6 +23,10 @@
 // parsea con chess.js (que valida la legalidad al cargar) y rechaza
 // las etiquetas `Variant` y `FEN` igual que el core.
 //
+// `get_plan_day` devuelve la cáscara estructural (día/mes/título, sin
+// lección) y `save_progress`/`load_progress` guardan el progreso en
+// memoria (ver el comentario junto a `__getPlanDay`).
+//
 // Ganchos de solo-test (`window.__MOCK_*`, leídos en cada `invoke`):
 // `__MOCK_ANALYZE_DELAY_MS` retrasa `analyze_position`,
 // `__MOCK_NEWGAME_DELAY_MS` retrasa `new_game`,
@@ -100,6 +104,20 @@ export const mockTauriInit =
   '  }\n' +
   '  return { w, b };\n' +
   '};\n' +
+  // Plan de 84 días (Task 10, Ruling P16): el mock devuelve la cáscara
+  // estructural (día/mes/título, lección vacía, como el placeholder de
+  // la Task 4) y guarda el progreso en memoria. El e2e verifica
+  // COMPORTAMIENTO (completar un día sube el XP, el Panel pasa de «sin
+  // datos todavía» a números reales), no el texto de las lecciones: la
+  // completitud del contenido (84 días con título/lección/ejercicios)
+  // la verifican los tests Rust de `crates/fabichess-core/tests/db.rs`.
+  // La vista previa web no tiene FS de Tauri, así que la persistencia
+  // real en SQLite no se prueba aquí.
+  'let __progress = { day: 1, xp: 0, level: 1, streakDays: 0, completedDays: [] };\n' +
+  'const __getPlanDay = (day) => {\n' +
+  '  if (day < 1 || day > 84) throw new Error("día fuera del plan: " + day + " (1-84)");\n' +
+  '  return { day, month: Math.floor((day - 1) / 28) + 1, title: "Día " + day, lesson: "", exercises: [], puzzleIds: [] };\n' +
+  '};\n' +
   'window.__TAURI_INTERNALS__ = {\n' +
   '  invoke: async (cmd, args) => {\n' +
   "    if (cmd === 'new_game') {\n" +
@@ -168,6 +186,16 @@ export const mockTauriInit =
   "      if (!game) throw new Error('partida no encontrada: ' + args.gameId);\n" +
   '      const move = game.move(args.san);\n' +
   '      return { fen: game.fen(), san: move.san };\n' +
+  '    }\n' +
+  "    if (cmd === 'get_plan_day') {\n" +
+  '      return __getPlanDay(args.day);\n' +
+  '    }\n' +
+  "    if (cmd === 'save_progress') {\n" +
+  '      __progress = args.progress;\n' +
+  '      return null;\n' +
+  '    }\n' +
+  "    if (cmd === 'load_progress') {\n" +
+  '      return { ...__progress, completedDays: [...__progress.completedDays] };\n' +
   '    }\n' +
   "    throw new Error('comando no simulado en el mock: ' + cmd);\n" +
   '  },\n' +

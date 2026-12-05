@@ -7,9 +7,15 @@ description = "Núcleo de FabiChess v2: reglas de ajedrez, motores, datos y coac
 
 [dependencies]
 pgn-reader = "0.29"
+# rusqlite con SQLite empaquetado (`bundled`): compila el amalgamado C
+# con cc, sin depender del libsqlite3 del sistema ni de sus cabeceras.
+# Es la opción determinista para Tauri (mismo SQLite en cada plataforma)
+# y evita el prefijo de cabeceras local que exige src-tauri.
+rusqlite = { version = "0.32", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
 shakmaty = "0.29"
 thiserror = "2"
 
 [dev-dependencies]
 serde_json = "1"
+tempfile = "3"

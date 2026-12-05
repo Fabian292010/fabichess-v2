@@ -3,6 +3,7 @@
 pub mod accuracy;
 pub mod chess;
 pub mod classify;
+pub mod db;
 pub mod engine;
 pub mod error;
 pub mod games;

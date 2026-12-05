@@ -26,6 +26,9 @@ use fabichess_core::games::{
     import_pgn as core_import_pgn, make_move as core_make_move, new_game as core_new_game,
     GameSession, GameSummary, MoveResult,
 };
+use fabichess_core::db::{
+    load_progress as core_load_progress, save_progress as core_save_progress,
+};
 use fabichess_core::plan::{plan_day as core_plan_day, PlanDay, Progress};
 use fabichess_core::puzzles::{
     check_solution as core_check_solution, Puzzle, PuzzleVerdict,
@@ -33,14 +36,12 @@ use fabichess_core::puzzles::{
 use fabichess_core::stockfish::StockfishEngine;
 use tauri::{AppHandle, Manager, State};
 
-/// Estado compartido de la app: sesiones en curso y progreso.
+/// Estado compartido de la app: sesiones en curso.
 ///
-/// PLACEHOLDER (Task 10): el progreso vive solo en memoria; la Task 10
-/// lo persiste en SQLite (`db.rs`) y estos comandos delegarán en ella.
+/// El progreso ya NO vive aquí: lo persiste `db.rs` en SQLite (Task 10).
 /// Las sesiones tampoco se persisten: al cerrar la app se pierden.
 pub struct GameState {
     sessions: Mutex<HashMap<String, GameSession>>,
-    progress: Mutex<Progress>,
     next_game_id: AtomicU64,
 }
 
@@ -48,7 +49,6 @@ impl Default for GameState {
     fn default() -> Self {
         Self {
             sessions: Mutex::new(HashMap::new()),
-            progress: Mutex::new(Progress::default()),
             next_game_id: AtomicU64::new(1),
         }
     }
@@ -222,14 +222,38 @@ pub fn get_plan_day(day: u8) -> Result<PlanDay, String> {
     core_plan_day(day).ok_or_else(|| format!("día fuera del plan: {day} (1-84)"))
 }
 
-/// Guarda el progreso (en memoria hasta la Task 10, que lo persiste en SQLite).
-#[tauri::command]
-pub fn save_progress(state: State<'_, GameState>, progress: Progress) {
-    *state.progress.lock().expect("progreso bloqueado") = progress;
+/// Ruta de la base de datos: `<app_data_dir>/app.db` (Task 10).
+///
+/// En desarrollo es `~/.local/share/<app>/app.db` (Linux); en cada
+/// plataforma, el directorio de datos de la app. `db.rs` recibe la
+/// ruta explícita, así los tests Rust usan tempdirs.
+fn db_path(app: &AppHandle) -> Result<PathBuf, String> {
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("no se pudo localizar el directorio de datos: {e}"))?;
+    std::fs::create_dir_all(&dir)
+        .map_err(|e| format!("no se pudo crear el directorio de datos: {e}"))?;
+    Ok(dir.join("app.db"))
 }
 
-/// Carga el progreso (en memoria hasta la Task 10).
+/// Guarda el progreso en SQLite (`db.rs`). La racha se recalcula desde
+/// las fechas de finalización y el nivel desde el XP; el comando solo
+/// valida y delega. Misma firma IPC que en la Task 4.
 #[tauri::command]
-pub fn load_progress(state: State<'_, GameState>) -> Progress {
-    state.progress.lock().expect("progreso bloqueado").clone()
+pub fn save_progress(app: AppHandle, progress: Progress) {
+    let Ok(path) = db_path(&app) else {
+        return;
+    };
+    let _ = core_save_progress(&path, &progress);
+}
+
+/// Carga el progreso desde SQLite (`db.rs`); sin DB, el progreso por
+/// defecto. Misma firma IPC que en la Task 4.
+#[tauri::command]
+pub fn load_progress(app: AppHandle) -> Progress {
+    let Ok(path) = db_path(&app) else {
+        return Progress::default();
+    };
+    core_load_progress(&path).unwrap_or_default()
 }

@@ -4,6 +4,8 @@ import Board2D from './ui/Board2D'
 import GameView from './ui/GameView'
 import AnalysisPanel from './ui/AnalysisPanel'
 import PuzzlePlayer from './ui/PuzzlePlayer'
+import PlanView from './ui/PlanView'
+import Dashboard from './ui/Dashboard'
 import { webglDisponible } from './ui/webgl'
 import { makeMove, newGame } from './api/tauri'
 import type { Puzzle } from './api/tauri'
@@ -28,18 +30,24 @@ type VistaTablero = '2d' | '3d'
 // `page.goto('/analisis')` caiga en el análisis; al navegar se actualiza
 // la URL con `pushState` (sin recargar) para que un refresco vuelva a
 // la misma vista. No hay react-router: el estado basta.
-type Ruta = 'tablero' | 'partida' | 'analisis' | 'puzzles'
+// Task 10 añade `/plan` (PlanView, plan de 84 días) y `/panel`
+// (Dashboard, racha/XP/nivel).
+type Ruta = 'tablero' | 'partida' | 'analisis' | 'puzzles' | 'plan' | 'panel'
 
 function rutaInicial(): Ruta {
   if (typeof window === 'undefined') return 'tablero'
   if (window.location.pathname === '/analisis') return 'analisis'
   if (window.location.pathname === '/puzzles') return 'puzzles'
+  if (window.location.pathname === '/plan') return 'plan'
+  if (window.location.pathname === '/panel') return 'panel'
   return 'tablero'
 }
 
 function rutaAPath(ruta: Ruta): string {
   if (ruta === 'analisis') return '/analisis'
   if (ruta === 'puzzles') return '/puzzles'
+  if (ruta === 'plan') return '/plan'
+  if (ruta === 'panel') return '/panel'
   return '/'
 }
 
@@ -60,6 +68,7 @@ export default function App(): JSX.Element {
   // GameView; `/analisis` monta AnalysisPanel y `/puzzles` monta el
   // jugador de puzzles (Task 9). Un puzzle convertido desde el análisis
   // viaja aquí por estado (el router es por estado, Ruling P4).
+  // Task 10: `/plan` monta PlanView y `/panel` monta Dashboard.
   const [ruta, setRuta] = useState<Ruta>(rutaInicial)
   const [puzzleConvertido, setPuzzleConvertido] = useState<Puzzle | null>(
     null,
@@ -175,6 +184,20 @@ export default function App(): JSX.Element {
           >
             Puzzles
           </button>
+          <button
+            type="button"
+            aria-pressed={ruta === 'plan'}
+            onClick={() => irA('plan')}
+          >
+            Plan
+          </button>
+          <button
+            type="button"
+            aria-pressed={ruta === 'panel'}
+            onClick={() => irA('panel')}
+          >
+            Panel
+          </button>
         </nav>
       ) : null}
       {ruta === 'partida' ? (
@@ -191,6 +214,10 @@ export default function App(): JSX.Element {
         />
       ) : ruta === 'puzzles' ? (
         <PuzzlePlayer puzzleConvertido={puzzleConvertido} />
+      ) : ruta === 'plan' ? (
+        <PlanView />
+      ) : ruta === 'panel' ? (
+        <Dashboard />
       ) : (
         <>
           {vistaEfectiva === '3d' ? (
@@ -218,7 +245,7 @@ export default function App(): JSX.Element {
           >
             Jugar contra Stockfish
           </button>
-          <button type="button" className="btn-primary">
+          <button type="button" className="btn-primary" onClick={() => irA('plan')}>
             Empezar a entrenar
           </button>
         </>

@@ -1,0 +1,172 @@
+//! Persistencia del plan en SQLite y reglas de XP/racha/nivel (Task 10).
+//!
+//! `db.rs` es el único módulo que toca SQLite; `plan.rs` guarda el
+//! currículo y las reglas puras. La migración nunca escribe sobre el
+//! original: copia a `app.db.v2` y migra la copia.
+
+use fabichess_core::db::{
+    completion_dates, load_progress, migrate_copy, record_completion, save_progress,
+};
+use fabichess_core::plan::{
+    complete_day, level_for_xp, plan_day, streak_days, Progress, PLAN_DAYS, XP_PER_DAY,
+};
+
+/// IDs de puzzles semilla reales (Task 9, `src/puzzles/data.ts`): los
+/// únicos que el currículo puede referenciar. Nunca se inventa un id.
+const SEED_IDS: [&str; 8] = [
+    "mate-trasera",
+    "mate-dama",
+    "mate-asfixiado",
+    "sac-f7",
+    "horquilla",
+    "clavada",
+    "final-peon",
+    "mate-torre-2",
+];
+
+#[test]
+fn migracion_copia_sin_tocar_el_original() {
+    let dir = tempfile::tempdir().unwrap();
+    let orig = dir.path().join("app.db");
+    std::fs::write(&orig, b"original").unwrap();
+    migrate_copy(&orig).unwrap();
+    assert_eq!(std::fs::read(&orig).unwrap(), b"original");
+    assert!(dir.path().join("app.db.v2").exists());
+}
+
+#[test]
+fn xp_sube_de_nivel() {
+    assert_eq!(level_for_xp(0), 1);
+    assert_eq!(level_for_xp(100), 2);
+}
+
+#[test]
+fn plan_completo_84_dias_con_contenido() {
+    assert_eq!(PLAN_DAYS, 84);
+    for day in 1..=PLAN_DAYS {
+        let plan = plan_day(day).unwrap_or_else(|| panic!("falta el día {day}"));
+        assert_eq!(plan.month, (day - 1) / 28 + 1, "mes del día {day}");
+        assert!(!plan.title.is_empty(), "título vacío el día {day}");
+        assert_ne!(plan.title, format!("Día {day}"), "título genérico el día {day}");
+        assert!(!plan.lesson.trim().is_empty(), "lección vacía el día {day}");
+        assert!(!plan.exercises.is_empty(), "sin ejercicios el día {day}");
+        for ejercicio in &plan.exercises {
+            assert!(!ejercicio.trim().is_empty(), "ejercicio vacío el día {day}");
+        }
+        for id in &plan.puzzle_ids {
+            assert!(
+                SEED_IDS.contains(&id.as_str()),
+                "puzzle inventado {id} el día {day}"
+            );
+        }
+    }
+    assert!(plan_day(0).is_none());
+    assert!(plan_day(85).is_none());
+}
+
+#[test]
+fn completar_dia_suma_xp_y_avanza() {
+    assert_eq!(XP_PER_DAY, 10);
+    let progreso = complete_day(&Progress::default(), 1);
+    assert_eq!(progreso.day, 2);
+    assert_eq!(progreso.xp, XP_PER_DAY);
+    assert_eq!(progreso.level, level_for_xp(XP_PER_DAY));
+    assert_eq!(progreso.completed_days, vec![1]);
+    // Completar el mismo día dos veces no duplica XP ni días.
+    let repetido = complete_day(&progreso, 1);
+    assert_eq!(repetido, progreso);
+    // Completar el día 84 no avanza más allá del plan.
+    let mut casi = Progress::default();
+    casi.day = 84;
+    let fin = complete_day(&casi, 84);
+    assert_eq!(fin.day, 84);
+    assert_eq!(fin.completed_days, vec![84]);
+}
+
+#[test]
+fn racha_cuenta_dias_seguidos_del_calendario() {
+    let fechas = |dias: &[&str]| dias.iter().map(|d| d.to_string()).collect::<Vec<_>>();
+    assert_eq!(streak_days(&fechas(&[])), 0);
+    assert_eq!(streak_days(&fechas(&["2026-12-01"])), 1);
+    assert_eq!(
+        streak_days(&fechas(&["2026-12-01", "2026-12-02", "2026-12-03"])),
+        3
+    );
+    // Un hueco rompe la racha: solo cuenta el tramo final seguido.
+    assert_eq!(streak_days(&fechas(&["2026-12-01", "2026-12-03"])), 1);
+    assert_eq!(
+        streak_days(&fechas(&["2026-12-01", "2026-12-02", "2026-12-04"])),
+        1
+    );
+    // El orden de entrada y los duplicados no afectan.
+    assert_eq!(
+        streak_days(&fechas(&["2026-12-03", "2026-12-01", "2026-12-02", "2026-12-02"])),
+        3
+    );
+    // Cruce de mes y de año.
+    assert_eq!(streak_days(&fechas(&["2026-11-30", "2026-12-01"])), 2);
+    assert_eq!(streak_days(&fechas(&["2026-12-31", "2027-01-01"])), 2);
+}
+
+#[test]
+fn progreso_se_guarda_y_se_carga() {
+    let dir = tempfile::tempdir().unwrap();
+    let ruta = dir.path().join("app.db");
+    let mut progreso = Progress::default();
+    progreso.day = 3;
+    progreso.xp = 20;
+    progreso.completed_days = vec![1, 2];
+    let guardado = save_progress(&ruta, &progreso).unwrap();
+    assert_eq!(guardado.day, 3);
+    assert_eq!(guardado.xp, 20);
+    assert_eq!(guardado.level, level_for_xp(20));
+    assert_eq!(guardado.completed_days, vec![1, 2]);
+    // Los dos días se registraron hoy: misma fecha, racha 1.
+    assert_eq!(guardado.streak_days, 1);
+    assert_eq!(load_progress(&ruta).unwrap(), guardado);
+    // Sin DB, cargar devuelve el progreso por defecto.
+    let vacia = dir.path().join("nueva.db");
+    assert_eq!(load_progress(&vacia).unwrap(), Progress::default());
+}
+
+#[test]
+fn racha_se_recalcula_desde_fechas_registradas() {
+    let dir = tempfile::tempdir().unwrap();
+    let ruta = dir.path().join("app.db");
+    record_completion(&ruta, 1, "2026-12-01").unwrap();
+    record_completion(&ruta, 2, "2026-12-02").unwrap();
+    record_completion(&ruta, 3, "2026-12-03").unwrap();
+    assert_eq!(
+        completion_dates(&ruta).unwrap(),
+        vec!["2026-12-01", "2026-12-02", "2026-12-03"]
+    );
+    let mut progreso = Progress::default();
+    progreso.day = 4;
+    progreso.xp = 30;
+    progreso.completed_days = vec![1, 2, 3];
+    let guardado = save_progress(&ruta, &progreso).unwrap();
+    assert_eq!(guardado.streak_days, 3);
+    // Un hueco en el calendario rompe la racha aunque los días sean seguidos.
+    record_completion(&ruta, 4, "2026-12-05").unwrap();
+    let mut progreso2 = guardado.clone();
+    progreso2.day = 5;
+    progreso2.xp = 40;
+    progreso2.completed_days = vec![1, 2, 3, 4];
+    assert_eq!(save_progress(&ruta, &progreso2).unwrap().streak_days, 1);
+}
+
+#[test]
+fn migracion_de_db_real_conserva_el_progreso() {
+    let dir = tempfile::tempdir().unwrap();
+    let orig = dir.path().join("app.db");
+    let mut progreso = Progress::default();
+    progreso.day = 2;
+    progreso.xp = 10;
+    progreso.completed_days = vec![1];
+    save_progress(&orig, &progreso).unwrap();
+    let copia = migrate_copy(&orig).unwrap();
+    assert_eq!(copia, dir.path().join("app.db.v2"));
+    assert_eq!(load_progress(&copia).unwrap().xp, 10);
+    // El original sigue intacto y usable.
+    assert_eq!(load_progress(&orig).unwrap().xp, 10);
+}
