@@ -1,0 +1,13 @@
+/* Ajustes (Task 12): usa las clases compartidas de shared.css
+   (panel-plan, titulo-seccion, panel-subtitulo, panel-datos). */
+
+.ajustes p {
+  color: var(--color-text-secundario);
+  line-height: 1.5;
+}
+
+.ajustes .panel-datos dd {
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.5;
+}

@@ -6,6 +6,7 @@ import AnalysisPanel from './ui/AnalysisPanel'
 import PuzzlePlayer from './ui/PuzzlePlayer'
 import PlanView from './ui/PlanView'
 import Dashboard from './ui/Dashboard'
+import Settings from './ui/Settings'
 import { webglDisponible } from './ui/webgl'
 import { makeMove, newGame } from './api/tauri'
 import type { Puzzle } from './api/tauri'
@@ -31,8 +32,9 @@ type VistaTablero = '2d' | '3d'
 // la URL con `pushState` (sin recargar) para que un refresco vuelva a
 // la misma vista. No hay react-router: el estado basta.
 // Task 10 añade `/plan` (PlanView, plan de 84 días) y `/panel`
-// (Dashboard, racha/XP/nivel).
-type Ruta = 'tablero' | 'partida' | 'analisis' | 'puzzles' | 'plan' | 'panel'
+// (Dashboard, racha/XP/nivel). Task 12 añade `/ajustes` (Settings,
+// motor e instalación).
+type Ruta = 'tablero' | 'partida' | 'analisis' | 'puzzles' | 'plan' | 'panel' | 'ajustes'
 
 function rutaInicial(): Ruta {
   if (typeof window === 'undefined') return 'tablero'
@@ -40,6 +42,7 @@ function rutaInicial(): Ruta {
   if (window.location.pathname === '/puzzles') return 'puzzles'
   if (window.location.pathname === '/plan') return 'plan'
   if (window.location.pathname === '/panel') return 'panel'
+  if (window.location.pathname === '/ajustes') return 'ajustes'
   return 'tablero'
 }
 
@@ -48,6 +51,7 @@ function rutaAPath(ruta: Ruta): string {
   if (ruta === 'puzzles') return '/puzzles'
   if (ruta === 'plan') return '/plan'
   if (ruta === 'panel') return '/panel'
+  if (ruta === 'ajustes') return '/ajustes'
   return '/'
 }
 
@@ -198,6 +202,13 @@ export default function App(): JSX.Element {
           >
             Panel
           </button>
+          <button
+            type="button"
+            aria-pressed={ruta === 'ajustes'}
+            onClick={() => irA('ajustes')}
+          >
+            Ajustes
+          </button>
         </nav>
       ) : null}
       {ruta === 'partida' ? (
@@ -218,6 +229,8 @@ export default function App(): JSX.Element {
         <PlanView />
       ) : ruta === 'panel' ? (
         <Dashboard />
+      ) : ruta === 'ajustes' ? (
+        <Settings />
       ) : (
         <>
           {vistaEfectiva === '3d' ? (

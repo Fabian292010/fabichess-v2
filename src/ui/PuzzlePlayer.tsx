@@ -95,6 +95,11 @@ export default function PuzzlePlayer({
   const [jugadasUsuario, setJugadasUsuario] = useState<string[]>([])
   const [estado, setEstado] = useState<Estado>('cargando')
   const [bloqueado, setBloqueado] = useState(true)
+  // Task 12: la carga puede fallar (sin sesión o sin jugadas legales).
+  // Mientras `cargaFallida` es true el tablero queda bloqueado con el
+  // mensaje y un botón «Reintentar» manual que repite solo la carga;
+  // nunca se recarga la página.
+  const [cargaFallida, setCargaFallida] = useState(false)
   const [mensaje, setMensaje] = useState<string | null>(null)
   const [duracionMin, setDuracionMin] = useState<DuracionMin>(3)
   const [restanteSeg, setRestanteSeg] = useState(duracionMin * 60)
@@ -134,6 +139,7 @@ export default function PuzzlePlayer({
     setJugadasUsuario([])
     setEstado('cargando')
     setBloqueado(true)
+    setCargaFallida(false)
     setMensaje(null)
     setPremove(null)
     premoveRef.current = null
@@ -150,6 +156,7 @@ export default function PuzzlePlayer({
         } catch {
           if (vivo && carga === cargaRef.current) {
             setMensaje('No se pudo crear la sesión del puzzle.')
+            setCargaFallida(true)
           }
           return
         }
@@ -161,6 +168,7 @@ export default function PuzzlePlayer({
       } catch {
         if (vivo && carga === cargaRef.current) {
           setMensaje('No se pudo cargar el puzzle.')
+          setCargaFallida(true)
         }
         return
       }
@@ -378,6 +386,12 @@ export default function PuzzlePlayer({
         <p className="puzzles-cargando" data-board-locked role="status">
           Cargando puzzle…
         </p>
+      ) : null}
+
+      {cargaFallida ? (
+        <button type="button" className="btn-primary" onClick={reintentar}>
+          Reintentar
+        </button>
       ) : null}
 
       <div className="coach-lado">

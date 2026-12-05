@@ -18,7 +18,7 @@
 // partida entera a 13 serían minutos; a 10 cada posición tarda unos
 // pocos segundos y el progreso se muestra jugada a jugada. El panel
 // nunca se congela (las llamadas son async) y ante un fallo del motor
-// aparece «Reintentar», nunca `location.reload()`.
+// aparece «Reintentar», nunca una recarga automática de la página.
 //
 // La precisión que se muestra es solo la de Stockfish en la app,
 // rotulada «Precisión (Stockfish, en la app)». Nunca se muestra

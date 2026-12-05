@@ -1,0 +1,147 @@
+# FabiChess v2 — CI de empaquetado (Task 12).
+#
+# Compila los instaladores nativos en runners de GitHub, en el orden
+# de prioridad decidido por Fabián (Ruling P20, 2026-12-05):
+# Windows primero, luego Android e iOS, Linux al final.
+#   - Windows (.exe NSIS) en windows-latest
+#   - Android (.apk) en ubuntu-22.04 (el proyecto `gen/android` lo crea
+#     CI con `tauri android init`; `src-tauri/gen/` está en .gitignore
+#     y NO se commitea)
+#   - Linux (AppImage + .deb) en ubuntu-22.04
+#
+# iOS (.ipa) NO se construye aquí: necesita macOS/Xcode y certificados
+# de Apple. La vía elegida por Fabián es el sideloading gratuito (7
+# días, ver src/ui/Settings.tsx), no la cuenta Apple Developer $99/año.
+#
+# Secretos que hay que crear en el repo (Settings → Secrets → Actions)
+# ANTES de que el job de Android firme en release; sin ellos el job
+# compila igual pero el .apk sale sin firmar en release:
+#   ANDROID_KEYSTORE_BASE64 — el keystore (.jks) codificado en base64
+#   ANDROID_KEYSTORE_PASSWORD — contraseña del keystore
+#   ANDROID_KEY_ALIAS — alias de la llave dentro del keystore
+#   ANDROID_KEY_PASSWORD — contraseña de la llave
+# NUNCA se genera ni se commitea un keystore real ni ninguna contraseña:
+# el keystore lo genera Fabián en su máquina y lo sube como secreto.
+# La firma en release (keystore.properties) se verifica en la primera
+# corrida de CI con los secretos ya creados; si el runner no la aplica,
+# el artefacto será el .apk debug y el job lo dirá en el log.
+#
+# Los builds reales (.exe/.apk/AppImage/.deb) solo ocurren aquí, en CI:
+# en la VM de desarrollo no se pueden verificar (sin runner Windows,
+# sin Android SDK); ver el reporte de la Task 12.
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  windows:
+    name: Windows (.exe NSIS)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npm ci
+      # tauri-action instala NSIS/WiX y compila `tauri build` con los
+      # targets de tauri.conf.json (nsis en Windows).
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fabichess-windows-exe
+          path: src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+
+  android:
+    name: Android (.apk, sin Stockfish)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android, armv7-linux-androideabi, i686-linux-android, x86_64-linux-android
+      - run: npm ci
+      # El proyecto Android (`src-tauri/gen/android`) lo genera CI en
+      # el runner; no se commitea (ver .gitignore).
+      - name: Inicializar proyecto Android
+        run: npx tauri android init
+      # Ruling P19: la .apk se empaqueta SIN el binario Stockfish.
+      # Los sidecars de Tauri (`bundle.externalBin`) son solo de
+      # escritorio (sin fork/exec en el sandbox móvil); el overlay
+      # `src-tauri/tauri.android.conf.json` vacía `externalBin` para
+      # Android, así que el bundler móvil no intenta incluirlo. Las
+      # funciones que dependen del motor fallan de forma cerrada en
+      # Android (ver src/ui/Settings.tsx); el fallback móvil del motor
+      # (WASM/FFI) queda fuera de la Fase 1.
+      - name: Keystore de firma (solo si existen los secretos)
+        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android-keystore.jks
+          cat > src-tauri/gen/android/keystore.properties <<EOF
+          storeFile=$GITHUB_WORKSPACE/android-keystore.jks
+          storePassword=$ANDROID_KEYSTORE_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          keyPassword=$ANDROID_KEY_PASSWORD
+          EOF
+      - name: Instalar Android NDK
+        run: sdkmanager "ndk;27.2.12479018"
+      - name: Compilar .apk
+        run: npx tauri android build
+        env:
+          NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fabichess-android-apk
+          path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+
+  linux:
+    name: Linux (AppImage + .deb)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npm ci
+      # tauri-action instala las dependencias del sistema (webkit2gtk,
+      # libappindicator, librsvg, patchelf) y compila `tauri build`
+      # con los targets de tauri.conf.json (appimage + deb en Linux).
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fabichess-linux-appimage
+          path: src-tauri/target/release/bundle/appimage/*.AppImage
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fabichess-linux-deb
+          path: src-tauri/target/release/bundle/deb/*.deb
+          if-no-files-found: error
