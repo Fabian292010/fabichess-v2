@@ -144,4 +144,50 @@ fn narrar_la_eslava_nombra_la_variante() {
     let text = narrate(&fen, &EvalInfo::default(), None);
     assert!(text.contains("Eslava"), "{text}");
     assert!(text.contains("Gambito de Dama"), "{text}");
+    // M2: las negras SÍ pueden tomar en c4 (Eslava aceptada); el texto
+    // no debe afirmar lo contrario.
+    assert!(!text.contains("no pueden tomar en c4"), "{text}");
+    assert!(text.contains("Si toman en c4, recuperas el peón"), "{text}");
+}
+
+#[test]
+fn narrar_final_con_peon_en_d4_da_consejo_de_final() {
+    // M1: rey+peón contra rey, peón blanco en d4, sin peón en c2: no hay
+    // c4 que seguir; es un final, no una apertura.
+    let text = narrate("8/8/4k3/8/3P4/8/4K3/8 w - - 0 1", &EvalInfo::default(), None);
+    assert!(text.contains("Es un final"), "{text}");
+    assert!(!text.contains("seguir con c4"), "{text}");
+}
+
+#[test]
+fn narrar_final_con_estructura_c4_d4_da_consejo_de_final() {
+    // M1: estructura c4+d4 sin damas ni piezas: el final manda sobre la
+    // apertura; no hay texto del Gambito.
+    let text = narrate("8/8/4k3/8/2PP4/8/4K3/8 w - - 0 1", &EvalInfo::default(), None);
+    assert!(text.contains("Es un final"), "{text}");
+    assert!(!text.contains("Gambito de Dama"), "{text}");
+}
+
+#[test]
+fn narrar_sin_damas_con_cinco_piezas_menores_no_es_final() {
+    // M4: sin damas pero con 5 piezas menores (2 caballos y alfil negros,
+    // alfil y caballo blancos) NO es final según `es_final` (≤4).
+    let text = narrate(
+        "4k3/8/2nnb3/8/3B1N2/8/4K3/8 w - - 0 1",
+        &EvalInfo::default(),
+        None,
+    );
+    assert!(!text.contains("Es un final"), "{text}");
+    assert!(text.contains("Busca jugadas"), "{text}");
+}
+
+#[test]
+fn narrar_sin_damas_con_cuatro_piezas_menores_si_es_final() {
+    // Frontera de `es_final`: sin damas y 4 piezas menores sí es final.
+    let text = narrate(
+        "4k3/8/2nnb3/8/3B4/8/4K3/8 w - - 0 1",
+        &EvalInfo::default(),
+        None,
+    );
+    assert!(text.contains("Es un final"), "{text}");
 }

@@ -173,6 +173,13 @@ fn idea_posicion(fen: &str) -> String {
             .to_string();
     }
     let tablero = casillas(colocacion);
+    // El final se evalúa ANTES que las ramas de apertura: un final con
+    // peón en d4 (o con la estructura c4+d4) es un final, no una
+    // apertura, y sugerir c4 ahí sería imposible.
+    if es_final(&tablero) {
+        return "Es un final: activa el rey y avanza los peones pasados; en el final el rey es una pieza más."
+            .to_string();
+    }
     // Estructura del Gambito de Dama: peones blancos en d4 y c4. Es la
     // estructura de Fabián, la diga quien la diga la réplica negra: el
     // texto que sigue se adapta a lo que las negras jugaron de verdad
@@ -180,7 +187,7 @@ fn idea_posicion(fen: &str) -> String {
     if pieza_en(&tablero, 3, 4) == Some('P') && pieza_en(&tablero, 2, 4) == Some('P') {
         if pieza_en(&tablero, 3, 5) == Some('p') {
             if pieza_en(&tablero, 2, 6) == Some('p') {
-                return "Gambito de Dama, variante Eslava: las negras apoyan d5 con c6, así que no pueden tomar en c4 sin perder tiempo. Sigue desarrollando: Cf3 y Cc3, y luego ataca al rey en el medio juego."
+                return "Gambito de Dama, variante Eslava: las negras apoyan d5 con c6. Si toman en c4, recuperas el peón y te quedas con el centro. Sigue desarrollando: Cf3 y Cc3, y luego ataca al rey en el medio juego."
                     .to_string();
             }
             return "Gambito de Dama: ofreces el peón de c4 para desviar el peón de d5 y quedarte con el centro. La idea es desarrollar las piezas y atacar al rey en el medio juego, como a ti te gusta."
@@ -192,10 +199,6 @@ fn idea_posicion(fen: &str) -> String {
     // Solo 1. d4 jugado: la idea del libro es seguir con c4.
     if pieza_en(&tablero, 3, 4) == Some('P') {
         return "Juego con 1. d4: ya tienes el centro. La idea de tu libro es seguir con c4, el Gambito de Dama."
-            .to_string();
-    }
-    if es_final(&tablero) {
-        return "Es un final: activa el rey y avanza los peones pasados; en el final el rey es una pieza más."
             .to_string();
     }
     "Busca jugadas que mejoren tus piezas y controlen el centro.".to_string()

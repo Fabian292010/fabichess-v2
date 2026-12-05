@@ -79,15 +79,26 @@ export const mockTauriInit =
   '    return null;\n' +
   '  };\n' +
   '  if (coloc === "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR") parts.push("Desde la posición inicial, tu libro abre con 1. d4: ocupas el centro y preparas el Gambito de Dama.");\n' +
+  '  else if (__esFinal(coloc)) parts.push("Es un final: activa el rey y avanza los peones pasados; en el final el rey es una pieza más.");\n' +
   '  else if (sq(3, 4) === "P" && sq(2, 4) === "P") {\n' +
-  '    if (sq(3, 5) === "p" && sq(2, 6) === "p") parts.push("Gambito de Dama, variante Eslava: las negras apoyan d5 con c6, así que no pueden tomar en c4 sin perder tiempo. Sigue desarrollando: Cf3 y Cc3, y luego ataca al rey en el medio juego.");\n' +
+  '    if (sq(3, 5) === "p" && sq(2, 6) === "p") parts.push("Gambito de Dama, variante Eslava: las negras apoyan d5 con c6. Si toman en c4, recuperas el peón y te quedas con el centro. Sigue desarrollando: Cf3 y Cc3, y luego ataca al rey en el medio juego.");\n' +
   '    else if (sq(3, 5) === "p") parts.push("Gambito de Dama: ofreces el peón de c4 para desviar el peón de d5 y quedarte con el centro. La idea es desarrollar las piezas y atacar al rey en el medio juego, como a ti te gusta.");\n' +
   '    else parts.push("Tienes la estructura de tu Gambito de Dama con los peones en c4 y d4. Las negras no jugaron d5, así que la idea cambia: mantén el centro, desarrolla las piezas y ataca al rey en el medio juego.");\n' +
   '  }\n' +
   '  else if (sq(3, 4) === "P") parts.push("Juego con 1. d4: ya tienes el centro. La idea de tu libro es seguir con c4, el Gambito de Dama.");\n' +
-  '  else if (coloc.split("").filter((c) => c === "q" || c === "Q").length === 0) parts.push("Es un final: activa el rey y avanza los peones pasados; en el final el rey es una pieza más.");\n' +
   '  else parts.push("Busca jugadas que mejoren tus piezas y controlen el centro.");\n' +
   '  return parts.join(" ");\n' +
+  '};\n' +
+  // Final, espejo JS de `es_final` en `coach.rs`: sin damas y como
+  // mucho cuatro piezas menores o torres. El final se evalúa antes que
+  // las ramas de apertura, igual que en el Rust.
+  'const __esFinal = (coloc) => {\n' +
+  '  let damas = 0, piezas = 0;\n' +
+  '  for (const c of coloc) {\n' +
+  '    if (c === "q" || c === "Q") damas++;\n' +
+  '    else if ("nNbBrR".includes(c)) piezas++;\n' +
+  '  }\n' +
+  '  return damas === 0 && piezas <= 4;\n' +
   '};\n' +
   'const module = { exports: {} };\n' +
   'const exports = module.exports;\n' +
