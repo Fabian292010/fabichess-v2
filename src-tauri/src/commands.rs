@@ -16,7 +16,7 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard};
 
 use fabichess_core::accuracy::{accuracy as core_accuracy, AnalyzedMove};
 use fabichess_core::chess::{legal_moves as core_legal_moves, valid_fen};
@@ -57,16 +57,21 @@ impl Default for GameState {
     }
 }
 
+/// Bloquea las sesiones; si el mutex está envenenado (un comando
+/// anterior entró en pánico teniéndolo), se recupera el contenido en
+/// vez de entrar en pánico también.
+fn bloquear_sesiones<'a>(
+    state: &'a State<'_, GameState>,
+) -> MutexGuard<'a, HashMap<String, GameSession>> {
+    state.sessions.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 /// Crea una partida nueva y devuelve su identificador de sesión.
 #[tauri::command]
 pub fn new_game(state: State<'_, GameState>) -> String {
     let id = state.next_game_id.fetch_add(1, Ordering::Relaxed);
     let game_id = format!("game-{id}");
-    state
-        .sessions
-        .lock()
-        .expect("sesiones bloqueadas")
-        .insert(game_id.clone(), core_new_game());
+    bloquear_sesiones(&state).insert(game_id.clone(), core_new_game());
     game_id
 }
 
@@ -89,7 +94,7 @@ pub fn make_move(
     game_id: String,
     san: String,
 ) -> Result<MoveResult, String> {
-    let mut sessions = state.sessions.lock().expect("sesiones bloqueadas");
+    let mut sessions = bloquear_sesiones(&state);
     let session = sessions
         .get(&game_id)
         .ok_or_else(|| format!("partida no encontrada: {game_id}"))?
@@ -104,11 +109,22 @@ pub fn make_move(
 /// Ruta del sidecar empaquetado (`resource_dir/binaries/...`), si existe.
 ///
 /// En desarrollo no existe y se usa `StockfishEngine::spawn()` (rutas de
-/// desarrollo y `PATH`). Solo se conoce el nombre del sidecar de
-/// Linux x86_64; otras plataformas caen siempre en `spawn()`.
+/// desarrollo y `PATH`). El nombre sigue la convención de Tauri
+/// (`stockfish-<triple>`, con `.exe` en Windows); en Android no hay
+/// sidecar (ver `tauri.android.conf.json`) y se cae en `spawn()`.
 fn sidecar_path(app: &AppHandle) -> Option<PathBuf> {
     let name = if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
         "stockfish-x86_64-unknown-linux-gnu"
+    } else if cfg!(all(target_os = "linux", target_arch = "aarch64")) {
+        "stockfish-aarch64-unknown-linux-gnu"
+    } else if cfg!(all(target_os = "windows", target_arch = "x86_64")) {
+        "stockfish-x86_64-pc-windows-msvc.exe"
+    } else if cfg!(all(target_os = "windows", target_arch = "aarch64")) {
+        "stockfish-aarch64-pc-windows-msvc.exe"
+    } else if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
+        "stockfish-aarch64-apple-darwin"
+    } else if cfg!(all(target_os = "macos", target_arch = "x86_64")) {
+        "stockfish-x86_64-apple-darwin"
     } else {
         return None;
     };

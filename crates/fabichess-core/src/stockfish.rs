@@ -9,7 +9,7 @@
 //! 2. `<raíz del workspace>/target/stockfish/stockfish` (descarga local),
 //! 3. `<raíz del workspace>/bin/stockfish`,
 //! 4. `stockfish` en el `PATH`.
-//! `spawn_from(path)` lanza una ruta explícita.
+//!    `spawn_from(path)` lanza una ruta explícita.
 
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
@@ -53,8 +53,15 @@ impl StockfishEngine {
                 path: path.to_string_lossy().into_owned(),
                 source,
             })?;
-        let stdin = child.stdin.take().expect("stdin con Stdio::piped");
-        let stdout = BufReader::new(child.stdout.take().expect("stdout con Stdio::piped"));
+        // Con `Stdio::piped()` los canales siempre existen; si no
+        // estuvieran, es un error tipado (nunca un pánico en la
+        // librería) y el hijo se mata antes de devolverlo.
+        let (Some(stdin), Some(stdout)) = (child.stdin.take(), child.stdout.take()) else {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(EngineError::SinCanales);
+        };
+        let stdout = BufReader::new(stdout);
         let mut engine = Self {
             child,
             stdin,
@@ -65,6 +72,10 @@ impl StockfishEngine {
     }
 
     /// Primera ruta convencional existente, si la hay.
+    ///
+    /// Solo para desarrollo y tests: en la app empaquetada el motor
+    /// llega por `spawn_from` con la ruta del sidecar (ver
+    /// `commands.rs`).
     fn default_path() -> Option<PathBuf> {
         // `CARGO_MANIFEST_DIR` es `crates/fabichess-core`; la raíz del
         // workspace está dos niveles arriba.
@@ -78,19 +89,50 @@ impl StockfishEngine {
     }
 
     /// Handshake UCI: `uci` hasta `uciok`, `isready` hasta `readyok`.
+    ///
+    /// Si el motor muere durante el handshake, el error dice cómo
+    /// terminó (estado de salida) en vez de un `HandshakeFailed` sin
+    /// causa.
     fn handshake(&mut self) -> Result<(), EngineError> {
         self.send("uci")?;
-        self.read_until("uciok")?;
+        self.read_until("uciok").map_err(|e| self.fallo(e))?;
         self.send("isready")?;
-        self.read_until("readyok")?;
+        self.read_until("readyok").map_err(|e| self.fallo(e))?;
         Ok(())
     }
 
+    /// Un fallo hablando con el motor: si el hijo ya terminó, el error
+    /// lleva su estado de salida; si no, el error original.
+    fn fallo(&mut self, error: EngineError) -> EngineError {
+        if let Ok(Some(estado)) = self.child.try_wait() {
+            return EngineError::Protocol(format!("el motor terminó (estado: {estado})"));
+        }
+        error
+    }
+
     /// Escribe una línea UCI al motor.
+    ///
+    /// Una tubería rota (`EPIPE`) es el motor muriendo: hay una
+    /// ventana en la que el hijo ya cerró su stdin pero `try_wait`
+    /// aún lo ve vivo (volcado de núcleo del SIGSEGV), así que el
+    /// error se traduce aquí a `Protocol` con su estado si ya se
+    /// conoce, en vez de un `Io` opaco.
     fn send(&mut self, line: &str) -> Result<(), EngineError> {
-        writeln!(self.stdin, "{line}")?;
-        self.stdin.flush()?;
-        Ok(())
+        let res = writeln!(self.stdin, "{line}").and_then(|()| self.stdin.flush());
+        match res {
+            Ok(()) => Ok(()),
+            Err(e) if e.kind() == std::io::ErrorKind::BrokenPipe => {
+                let estado = self
+                    .child
+                    .try_wait()
+                    .ok()
+                    .flatten()
+                    .map(|s| format!(" (estado: {s})"))
+                    .unwrap_or_default();
+                Err(EngineError::Protocol(format!("el motor terminó{estado}")))
+            }
+            Err(e) => Err(e.into()),
+        }
     }
 
     /// Lee líneas hasta encontrar exactamente `needle`.
@@ -116,6 +158,14 @@ impl EngineAdapter for StockfishEngine {
         // posiciones como el mate en 1 del test.
         if !valid_fen(fen) {
             return Err(EngineError::InvalidFen(fen.to_string()));
+        }
+        // Si el proceso murió (p. ej. el SIGSEGV del FEN ilegal de la
+        // Task 3), no se habla con un hijo muerto: el segundo análisis
+        // da el mismo error tipado que el primero, no un Io roto.
+        if let Ok(Some(estado)) = self.child.try_wait() {
+            return Err(EngineError::Protocol(format!(
+                "el motor terminó (estado: {estado})"
+            )));
         }
         self.send(&format!("setoption name MultiPV value {multipv}"))?;
         self.send(&format!("position fen {fen}"))?;
@@ -182,9 +232,9 @@ fn parse_info(line: &str, depth: u8) -> Option<EvalInfo> {
         match tokens[i] {
             "depth" => info_depth = tokens.get(i + 1)?.parse().ok(),
             "multipv" => multipv = tokens.get(i + 1)?.parse().ok()?,
-            "score" => match tokens.get(i + 1)? {
-                &"cp" => score_cp = tokens.get(i + 2)?.parse().ok(),
-                &"mate" => mate_in = tokens.get(i + 2)?.parse().ok(),
+            "score" => match *tokens.get(i + 1)? {
+                "cp" => score_cp = tokens.get(i + 2)?.parse().ok(),
+                "mate" => mate_in = tokens.get(i + 2)?.parse().ok(),
                 _ => return None,
             },
             "pv" => {

@@ -24,7 +24,7 @@ import { Chess } from 'chess.js'
 import { legalMoves } from '../api/tauri'
 import Board2D, { piecesFromFen } from './Board2D'
 import type { BoardOrientation } from './Board2D'
-import { webglDisponible } from './webgl'
+import { webglDisponible, prefiereMovimientoReducido } from './webgl'
 import './Board3D.css'
 
 export type Board3DProps = {
@@ -258,7 +258,9 @@ export default function Board3D({
 
     const controles = new OrbitControls(camara, lienzo)
     controles.target.set(0, 0, 0)
-    controles.enableDamping = true
+    // Sin inercia si el usuario prefiere movimiento reducido: la
+    // cámara se detiene al soltar, sin deslizamiento.
+    controles.enableDamping = !prefiereMovimientoReducido()
     controles.enablePan = false
     controles.minDistance = 6
     controles.maxDistance = 20
@@ -357,8 +359,19 @@ export default function Board3D({
       const sel = seleccionRef.current
       if (sel) {
         const san = legalesRef.current.get(`${sel}-${casilla}`)
+        if (san) {
+          setSeleccion(null)
+          onMoveRef.current(san)
+          return
+        }
+        // Clic en otra pieza propia: pasa a ser la selección nueva
+        // en vez de deseleccionar (antes se perdía la selección).
+        const piezaSel = piecesFromFen(fenRef.current).get(casilla)
+        if (piezaSel && piezaSel[0] === turnoRef.current) {
+          setSeleccion(casilla)
+          return
+        }
         setSeleccion(null)
-        if (san) onMoveRef.current(san)
         return
       }
       const pieza = piecesFromFen(fenRef.current).get(casilla)
@@ -404,11 +417,31 @@ export default function Board3D({
       lienzo.removeEventListener('pointerup', alSoltar)
       controles.dispose()
       disponerObjeto(escena)
+      // Las 12 texturas Neo nunca se disponían al desmontar:
+      // `disponerObjeto` no toca texturas a propósito (son
+      // compartidas entre piezas), así que se liberan aquí, donde ya
+      // no se reutilizan.
+      for (const textura of texturasRef.current.values()) {
+        textura.dispose()
+      }
+      texturasRef.current.clear()
       renderer.dispose()
       escenaRef.current = null
     }
     // Solo al montar: la cámara y la escena no se recrean.
   }, [])
+
+  // La orientación solo se leía al montar: al cambiar de color (o de
+  // lado) la cámara se quedaba del lado anterior. La escena no se
+  // recrea: solo se mueve la cámara al otro lado.
+  useEffect(() => {
+    const escena = escenaRef.current
+    if (!escena) return
+    const lado = orientation === 'white' ? 1 : -1
+    escena.camara.position.set(0, 8.5, 10.5 * lado)
+    escena.controles.update()
+    actualizarProyeccion()
+  }, [orientation])
 
   // Carga las 12 texturas Neo una sola vez.
   useEffect(() => {

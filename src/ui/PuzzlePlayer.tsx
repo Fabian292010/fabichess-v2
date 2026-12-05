@@ -19,7 +19,7 @@
 // - PREMOVE: mientras la respuesta del rival está pendiente, el usuario
 //   puede elegir su próxima jugada (de las legales tras la respuesta)
 //   y se ejecuta sola al llegar la respuesta. Se cancela con el botón
-//   «Cancelar premove», con la tecla Escape o pulsando el premove.
+//   «Cancelar premove» o con la tecla Escape.
 // - PUERTA DE LISTO: mientras está bloqueado no se pasa `gameId` a
 //   `<Board2D />`, así que chessground no ofrece destinos y un arrastre
 //   no mueve ninguna pieza (el bloqueo es real, no decorativo).
@@ -119,6 +119,12 @@ export default function PuzzlePlayer({
   const premoveRef = useRef<string | null>(null)
   const gameIdRef = useRef<string | undefined>(undefined)
   const cargaRef = useRef(0)
+  // Sin guarda en vuelo, un segundo arrastre mientras `check_solution`
+  // está pendiente se procesa con la clausura vieja y su temporizador
+  // de reversión puede pisar la posición. La guarda se pone en
+  // `alMover` (síncrono, antes del await) y se limpia al resolverse
+  // el veredicto.
+  const veredictoPendienteRef = useRef(false)
   const respuestaTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const reversionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -310,8 +316,14 @@ export default function PuzzlePlayer({
 
   const alMover = useCallback(
     (san: string): void => {
-      if (estado !== 'jugando' || revirtiendo) return
+      if (estado !== 'jugando' || revirtiendo || veredictoPendienteRef.current) {
+        return
+      }
+      veredictoPendienteRef.current = true
       void procesarJugadaUsuario(san, fen, jugadasUsuario, cargaRef.current)
+        .finally(() => {
+          veredictoPendienteRef.current = false
+        })
     },
     [estado, revirtiendo, fen, jugadasUsuario, procesarJugadaUsuario],
   )

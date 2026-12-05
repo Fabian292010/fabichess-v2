@@ -13,6 +13,7 @@ use shakmaty::san::San;
 use shakmaty::{CastlingMode, Chess, EnPassantMode, Position};
 
 use crate::error::ChessError;
+use crate::games::INITIAL_FEN;
 
 /// Una partida parseada desde PGN: jugadas en SAN y resultado conocido.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -67,6 +68,8 @@ pub fn apply_move(fen: &str, san: &str) -> Result<String, ChessError> {
     let pos = pos
         .play(m)
         .map_err(|_| ChessError::IllegalMove(san.to_string()))?;
+    // `EnPassantMode::Legal` emite el campo al paso solo cuando la
+    // captura al paso es legal de verdad (sin casilla `d3` fantasma).
     Ok(Fen::from_position(&pos, EnPassantMode::Legal).to_string())
 }
 
@@ -172,9 +175,14 @@ pub fn parse_pgn(text: &str) -> Result<Game, ChessError> {
             "posición inicial personalizada (etiqueta FEN)".to_string(),
         ));
     }
+    // Un PGN sin jugadas (solo etiquetas) no es una partida: se
+    // rechaza aquí, igual que el vacío o el mal formado.
+    if game.moves.is_empty() {
+        return Err(ChessError::InvalidPgn);
+    }
     // Revalida la legalidad jugando la línea principal desde la
     // posición inicial (mismo FEN que `games::INITIAL_FEN`).
-    let mut fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1".to_string();
+    let mut fen = INITIAL_FEN.to_string();
     for san in &game.moves {
         fen = apply_move(&fen, san).map_err(|_| ChessError::InvalidPgn)?;
     }

@@ -24,10 +24,10 @@
 //! | Forced     | mejor jugada que aun así cede ≥ 100 cp (posición forzada)     |
 //! | Book       | mejor jugada que mantiene la igualdad (`perdida == 0`,
 //! |            |   ambos evals dentro de ±100 cp; aproximación sin libro)      |
-//! | Excellent  | no es la mejor y `perdida <= 10`                              |
-//! | Good       | `perdida <= 50`                                                |
-//! | Inaccuracy | `perdida <= 100`                                               |
-//! | Mistake    | `perdida <= 300`                                               |
+//! | Excellent  | no es la mejor y `perdida < 10`                               |
+//! | Good       | `perdida < 50`                                                 |
+//! | Inaccuracy | `perdida < 100`                                              |
+//! | Mistake    | `perdida <= 300`                                             |
 //! | MissedWin  | había victoria clara (`antes >= 300`) y se escapó
 //! |            |   (`despues <= 200`, `perdida >= 200`) sin quedar perdiendo   |
 //! | Blunder    | `perdida > 300` (o quedar perdiendo tras una gran pérdida)    |
@@ -69,9 +69,9 @@ pub enum Sign {
     Brilliant,
     /// La mejor jugada según el motor.
     Best,
-    /// Casi la mejor (pérdida ≤ 10 cp).
+    /// Casi la mejor (pérdida < 10 cp).
     Excellent,
-    /// Buena jugada (pérdida ≤ 50 cp).
+    /// Buena jugada (pérdida < 50 cp).
     Good,
     /// Jugada de teoría: mejor jugada que mantiene la igualdad.
     /// El llamador (el panel) solo la muestra en la apertura
@@ -79,7 +79,7 @@ pub enum Sign {
     Book,
     /// La mejor jugada en una posición forzada (cede ≥ 100 cp aun así).
     Forced,
-    /// Imprecisión (pérdida ≤ 100 cp).
+    /// Imprecisión (pérdida < 100 cp).
     Inaccuracy,
     /// Error (pérdida ≤ 300 cp).
     Mistake,

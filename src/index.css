@@ -47,7 +47,9 @@ body {
 .titulo {
   margin: 0;
   font-family: var(--font-titulo);
-  font-size: 3.5rem;
+  /* A 320px el título a 3.5rem mide ~330px y desborda el viewport:
+     escala con el ancho y nunca pasa de 3.5rem. */
+  font-size: clamp(2rem, 12vw, 3.5rem);
   font-weight: 700;
   line-height: 1;
   letter-spacing: 0.02em;
@@ -74,4 +76,25 @@ body {
 
 .btn-primary:hover {
   background: var(--color-primary-hover);
+}
+
+/* Foco visible con teclado: el anillo por defecto del navegador es
+   gris oscuro sobre fondo casi negro y no se ve. Naranja vivo, como
+   el botón principal, con desplazamiento para no pisar el borde. */
+:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* Aviso de fallback sin WebGL (antes en Board3D.css, un chunk perezoso
+   que no carga cuando el tablero 3D no se monta: el aviso de App y los
+   `fallback` de Suspense quedaban sin estilos). */
+.aviso-webgl {
+  color: var(--color-text-secundario);
+  background: var(--color-panel);
+  border: 1px solid var(--color-borde);
+  border-radius: 8px;
+  padding: 0.6rem 0.9rem;
+  margin: 0 0 0.8rem;
+  max-width: 560px;
 }

@@ -14,5 +14,5 @@ pub mod stockfish;
 
 /// Versión del núcleo (misma que la del workspace).
 pub fn version() -> &'static str {
-    "0.1.0"
+    env!("CARGO_PKG_VERSION")
 }

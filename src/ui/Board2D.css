@@ -35,6 +35,14 @@
   height: 100%;
 }
 
+/* Las coordenadas de chessground (`coords.files`) vienen con
+   `left: 24px; width: 100%` y se salen 24px por la derecha del
+   tablero: a 320px desbordan el viewport. Dentro del tablero, con
+   `left: 0`, cada letra queda centrada bajo su casilla. */
+.cg-wrap coords.files {
+  left: 0;
+}
+
 /* Piezas Neo (SVG propios en public/pieces/neo/). */
 .cg-wrap piece.pawn.white {
   background-image: url('/pieces/neo/wP.svg');

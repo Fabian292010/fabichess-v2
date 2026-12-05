@@ -141,7 +141,7 @@ fn frase_signo(signo: Sign) -> &'static str {
         Sign::Excellent => "Excelente: casi la mejor jugada.",
         Sign::Good => "Buena jugada: mantiene la posición.",
         Sign::Book => "Jugada de libro: sigue la teoría de tu apertura.",
-        Sign::Forced => "Era la única jugada razonable en una posición forzada.",
+        Sign::Forced => "Era la mejor jugada en una posición forzada, aunque cede ventaja.",
         Sign::Inaccuracy => "Imprecisión: cede un poco de ventaja.",
         Sign::Mistake => "Error: cede ventaja.",
         Sign::Blunder => "Error grave: pierde material o la partida.",

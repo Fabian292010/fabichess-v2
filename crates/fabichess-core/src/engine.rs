@@ -27,6 +27,10 @@ pub enum EngineError {
     #[error("el motor no completó el handshake UCI")]
     HandshakeFailed,
 
+    /// El motor arrancó pero no entregó sus canales de entrada/salida.
+    #[error("el motor no entregó sus canales de entrada/salida")]
+    SinCanales,
+
     /// El motor no devolvió ninguna jugada (p. ej. posición de mate o tablas).
     #[error("el motor no devolvió jugada")]
     NoBestMove,

@@ -236,6 +236,9 @@ export default function GameView({ vista, onVolver }: GameViewProps): JSX.Elemen
       setPensando(true)
       setError(null)
       setPasoFallido(null)
+      // El rechazo de tablas es de la jugada anterior: al mover, el
+      // mensaje queda obsoleto.
+      setMensaje(null)
       try {
         const fenAntes = fenRef.current
         const res = await makeMove(gameId, san)
@@ -278,6 +281,10 @@ export default function GameView({ vista, onVolver }: GameViewProps): JSX.Elemen
   const rendirse = useCallback((): void => {
     if (resultado) return
     finPartidaRef.current = true
+    // Un error o Reintentar anterior queda obsoleto al rendirse: no
+    // se muestra la alerta de un paso fallido tras el resultado.
+    setError(null)
+    setPasoFallido(null)
     setResultado(
       colorUsuario === 'white'
         ? 'Te rendiste — gana Stockfish (0-1)'

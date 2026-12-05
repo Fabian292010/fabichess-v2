@@ -65,7 +65,7 @@ export const mockTauriInit =
   '};\n' +
   'const __narrate = (fen, evalInfo, sign) => {\n' +
   '  const parts = [];\n' +
-  '  const SIGNOS = { brilliant: "¡Brillante! La mejor jugada y un sacrificio que funciona.", best: "Es la mejor jugada según Stockfish.", excellent: "Excelente: casi la mejor jugada.", good: "Buena jugada: mantiene la posición.", book: "Jugada de libro: sigue la teoría de tu apertura.", forced: "Era la única jugada razonable en una posición forzada.", inaccuracy: "Imprecisión: cede un poco de ventaja.", mistake: "Error: cede ventaja.", blunder: "Error grave: pierde material o la partida.", "missed-win": "Se escapó la victoria: había una jugada ganadora." };\n' +
+  '  const SIGNOS = { brilliant: "¡Brillante! La mejor jugada y un sacrificio que funciona.", best: "Es la mejor jugada según Stockfish.", excellent: "Excelente: casi la mejor jugada.", good: "Buena jugada: mantiene la posición.", book: "Jugada de libro: sigue la teoría de tu apertura.", forced: "Era la mejor jugada en una posición forzada, aunque cede ventaja.", inaccuracy: "Imprecisión: cede un poco de ventaja.", mistake: "Error: cede ventaja.", blunder: "Error grave: pierde material o la partida.", "missed-win": "Se escapó la victoria: había una jugada ganadora." };\n' +
   '  if (sign && SIGNOS[sign]) parts.push(SIGNOS[sign]);\n' +
   '  if (evalInfo) {\n' +
   '    if (evalInfo.mateIn != null) parts.push(evalInfo.mateIn > 0 ? "Stockfish ve mate en " + evalInfo.mateIn + " para el bando que mueve." : "El bando que mueve recibe mate en " + (-evalInfo.mateIn) + ".");\n' +

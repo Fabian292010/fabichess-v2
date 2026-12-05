@@ -4,8 +4,10 @@ import { existsSync } from 'node:fs'
 // Puerto fijo de la vista previa: `vite preview` sirve el build en 4173.
 // Reutiliza el Chromium ya descargado en ~/.cache/ms-playwright
 // (chromium-1255) en vez de bajar otro navegador; si no está, Playwright
-// usa su búsqueda habitual.
+// usa su búsqueda habitual. La ruta se puede sobreescribir con
+// `PLAYWRIGHT_CHROMIUM_PATH` (la fijada aquí es de esta máquina).
 const cachedChromium =
+  process.env.PLAYWRIGHT_CHROMIUM_PATH ??
   '/home/hatch/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome'
 
 export default defineConfig({

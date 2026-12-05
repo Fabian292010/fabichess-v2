@@ -39,4 +39,12 @@ fn posicion_ilegal_el_motor_muere_y_da_error_tipado() {
         .analyze("6k1/5Q2/6K1/8/8/8/8/8 w - - 0 1", 13, 1)
         .unwrap_err();
     assert!(matches!(err, EngineError::Protocol(_)));
+    // La instancia está muerta: un segundo análisis da el mismo error
+    // tipado (el motor terminó), no un Io roto por hablar con un hijo
+    // muerto.
+    let err2 = engine.analyze(MATE_EN_1, 13, 1).unwrap_err();
+    assert!(
+        matches!(err2, EngineError::Protocol(_)),
+        "segundo análisis tras la muerte del motor: {err2:?}"
+    );
 }

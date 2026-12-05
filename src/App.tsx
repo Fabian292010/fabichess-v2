@@ -26,14 +26,14 @@ type VistaTablero = '2d' | '3d'
 
 // Rutas por estado (Ruling P4, Task 8): `/` es el tablero libre (y la
 // partida contra Stockfish como subestado), `/analisis` es el panel de
-// análisis y `/puzzles` es un marcador honesto hasta la Task 9. La ruta
-// inicial se lee de `window.location.pathname` para que
-// `page.goto('/analisis')` caiga en el análisis; al navegar se actualiza
-// la URL con `pushState` (sin recargar) para que un refresco vuelva a
-// la misma vista. No hay react-router: el estado basta.
-// Task 10 añade `/plan` (PlanView, plan de 84 días) y `/panel`
-// (Dashboard, racha/XP/nivel). Task 12 añade `/ajustes` (Settings,
-// motor e instalación).
+// análisis, `/puzzles` es el jugador de puzzles (Task 9), `/plan` es el
+// plan de 84 días y `/panel` el panel de progreso (Task 10), y
+// `/ajustes` son los Ajustes (Task 12). La ruta inicial se lee de
+// `window.location.pathname` para que `page.goto('/analisis')` caiga
+// en el análisis; al navegar se actualiza la URL con `pushState` (sin
+// recargar) para que un refresco vuelva a la misma vista, y el botón
+// atrás del navegador se atiende con un listener de `popstate`.
+// No hay react-router: el estado basta.
 type Ruta = 'tablero' | 'partida' | 'analisis' | 'puzzles' | 'plan' | 'panel' | 'ajustes'
 
 function rutaInicial(): Ruta {
@@ -87,6 +87,15 @@ export default function App(): JSX.Element {
       // Sin historial (p. ej. vista previa embebida): la vista cambia
       // igual; solo la URL no se actualiza.
     }
+  }, [])
+
+  // El botón atrás del navegador cambia la URL sin cambiar la vista
+  // (pushState no dispara popstate; el atrás sí): se lee la ruta de
+  // la URL al volver.
+  useEffect(() => {
+    const alAtras = (): void => setRuta(rutaInicial())
+    window.addEventListener('popstate', alAtras)
+    return () => window.removeEventListener('popstate', alAtras)
   }, [])
 
   // Sin WebGL, la vista 3D no existe: se muestra 2D con aviso.
@@ -164,6 +173,7 @@ export default function App(): JSX.Element {
         <button
           type="button"
           aria-pressed={vistaEfectiva === '3d'}
+          disabled={!webgl}
           onClick={() => cambiarVista('3d')}
         >
           Vista 3D

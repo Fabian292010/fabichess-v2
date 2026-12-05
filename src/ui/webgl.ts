@@ -12,3 +12,15 @@ export function webglDisponible(): boolean {
     return false
   }
 }
+
+// El usuario prefiere movimiento reducido (`prefers-reduced-motion`):
+// los tableros apagan sus animaciones (movimiento de piezas en 2D,
+// inercia de la cámara en 3D). Se lee al montar, igual que
+// `webglDisponible()`.
+export function prefiereMovimientoReducido(): boolean {
+  try {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  } catch {
+    return false
+  }
+}

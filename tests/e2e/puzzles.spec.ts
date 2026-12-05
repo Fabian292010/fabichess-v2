@@ -141,6 +141,19 @@ test('convertir un error del análisis en puzzle navega a /puzzles con ese puzzl
   await expect(page).toHaveURL(/\/puzzles$/)
   await expect(page.getByText('De tu partida', { exact: true })).toBeVisible()
   await expect(page.locator('[data-board-locked]')).toHaveCount(0)
+  // Contenido, no solo navegación: el puzzle es la posición ANTERIOR
+  // al error (la inicial, antes de 1. d4) y su solución es la mejor
+  // jugada del mock para esa posición (a3, la primera legal).
+  await expect(
+    page.getByText('convertido · de tu partida · Dificultad 1000'),
+  ).toBeVisible()
+  await expect(
+    page.locator('[data-square="a2"] [data-piece="wP"]'),
+  ).toBeVisible()
+  await page
+    .locator('[data-square="a2"]')
+    .dragTo(page.locator('[data-square="a3"]'), { force: true })
+  await expect(page.getByText('¡Puzzle resuelto!')).toBeVisible()
 })
 
 test('Aurelio aparece junto al tablero en los puzzles', async ({ page }) => {

@@ -20,6 +20,23 @@ test('arrastrar d2-d4 mueve el peón', async ({ page }) => {
 })
 test('soltar en casilla ilegal rebota', async ({ page }) => {
   await page.goto('/')
+  // No vacío: antes del arrastre, `legal_moves` responde con las 20
+  // jugadas iniciales (e4 entre ellas). Si no devolviera nada, el
+  // rebote pasaría igual y el test no probaría nada.
+  const legales = await page.evaluate(() =>
+    (
+      window as unknown as {
+        __TAURI_INTERNALS__: {
+          invoke: (cmd: string, args: unknown) => Promise<string[]>
+        }
+      }
+    ).__TAURI_INTERNALS__.invoke('legal_moves', {
+      gameId: 'game-1',
+      fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+    }),
+  )
+  expect(legales).toHaveLength(20)
+  expect(legales).toContain('e4')
   await page
     .locator('[data-square="e2"]')
     .dragTo(page.locator('[data-square="e5"]'), { force: true })

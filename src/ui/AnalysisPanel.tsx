@@ -114,7 +114,7 @@ const SIGNOS: Record<Sign, { glifo: string; nombre: string; explicacion: string 
   forced: {
     glifo: '',
     nombre: 'Forzada',
-    explicacion: 'La única jugada razonable en una posición forzada.',
+    explicacion: 'La mejor jugada en una posición forzada, aunque cede ventaja.',
   },
   inaccuracy: {
     glifo: '?!',
@@ -634,7 +634,8 @@ export default function AnalysisPanel({
             </div>
           ) : (
             <p className="analisis-ayuda" role="status">
-              Toca una jugada para verla en el tablero.
+              Toca una jugada para verla en el tablero. Si es un error,
+              puedes convertirla en puzzle con el botón de abajo.
             </p>
           )}
         </>

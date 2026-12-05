@@ -19,6 +19,7 @@ import { Chessground } from 'chessground'
 import type { Dests, Key } from 'chessground/types'
 import { Chess } from 'chess.js'
 import { legalMoves } from '../api/tauri'
+import { prefiereMovimientoReducido } from './webgl'
 import 'chessground/assets/chessground.base.css'
 import 'chessground/assets/chessground.brown.css'
 import './Board2D.css'
@@ -153,6 +154,9 @@ export default function Board2D({
       fen,
       orientation,
       coordinates: true,
+      // Sin animación de piezas si el usuario prefiere movimiento
+      // reducido: la jugada se aplica al instante.
+      animation: { enabled: !prefiereMovimientoReducido() },
       highlight: { lastMove: true, check: true },
       movable: {
         color: 'both',
