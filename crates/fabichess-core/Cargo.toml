@@ -6,3 +6,6 @@ license.workspace = true
 description = "Núcleo de FabiChess v2: reglas de ajedrez, motores, datos y coach"
 
 [dependencies]
+pgn-reader = "0.29"
+shakmaty = "0.29"
+thiserror = "2"

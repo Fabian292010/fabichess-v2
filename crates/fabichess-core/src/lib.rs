@@ -1,5 +1,8 @@
 //! Núcleo de FabiChess v2: reglas de ajedrez, motores, datos y coach.
 
+pub mod chess;
+pub mod error;
+
 /// Versión del núcleo (misma que la del workspace).
 pub fn version() -> &'static str {
     "0.1.0"
