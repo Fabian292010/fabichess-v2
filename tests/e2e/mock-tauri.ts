@@ -5,10 +5,14 @@
 // (`window.__TAURI_INTERNALS__.invoke`, la única función que usa
 // `@tauri-apps/api` para `invoke`) por sesiones reales de chess.js, así
 // los tests ejercitan el cableado de los componentes contra el contrato
-// IPC real (`new_game` / `legal_moves` / `make_move`). En la app Tauri
-// responde el core Rust; el mock solo existe para la vista previa web y
-// no cambia lo que el componente hace: pedir jugadas legales al core y
-// solo permitir esas.
+// IPC real (`new_game` / `legal_moves` / `make_move` /
+// `analyze_position`). En la app Tauri responde el core Rust; el mock
+// solo existe para la vista previa web y no cambia lo que el componente
+// hace: pedir jugadas legales al core y solo permitir esas.
+//
+// `analyze_position` es honesto: no inventa evaluación (`scoreCp` y
+// `mateIn` son null) y devuelve como mejor jugada la primera jugada
+// legal de chess.js para el FEN dado.
 import type { Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -36,6 +40,14 @@ export const mockTauriInit =
   '    }\n' +
   "    if (cmd === 'legal_moves') {\n" +
   '      return new __Chess(args.fen).moves();\n' +
+  '    }\n' +
+  "    if (cmd === 'analyze_position') {\n" +
+  '      const game = new __Chess(args.fen);\n' +
+  '      const moves = game.moves({ verbose: true });\n' +
+  "      if (moves.length === 0) throw new Error('sin jugadas legales');\n" +
+  '      const best = moves[0];\n' +
+  "      const uci = best.from + best.to + (best.promotion || '');\n" +
+  '      return { scoreCp: null, mateIn: null, bestMove: uci, pv: [uci] };\n' +
   '    }\n' +
   "    if (cmd === 'make_move') {\n" +
   '      const game = __sessions.get(args.gameId);\n' +

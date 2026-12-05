@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import type { JSX } from 'react'
 import Board2D from './ui/Board2D'
+import GameView from './ui/GameView'
 import { webglDisponible } from './ui/webgl'
 import { makeMove, newGame } from './api/tauri'
 
@@ -29,6 +30,10 @@ export default function App(): JSX.Element {
   const [fen, setFen] = useState(FEN_INICIAL)
   const [gameId, setGameId] = useState<string | undefined>(undefined)
   const [vista, setVista] = useState<VistaTablero>(leerVista)
+  // Navegación mínima por estado (Ruling P10): el tablero libre sigue
+  // en `/` y «Jugar contra Stockfish» monta GameView; la Task 8 la
+  // extenderá a `/analisis` y `/puzzles`.
+  const [pantalla, setPantalla] = useState<'tablero' | 'partida'>('tablero')
   const webgl = useMemo(() => webglDisponible(), [])
 
   // Sin WebGL, la vista 3D no existe: se muestra 2D con aviso.
@@ -107,27 +112,43 @@ export default function App(): JSX.Element {
           Sin WebGL, el tablero se muestra en 2D.
         </p>
       ) : null}
-      {vistaEfectiva === '3d' ? (
-        <Suspense
-          fallback={
-            <p className="aviso-webgl" role="status">
-              Cargando tablero 3D…
-            </p>
-          }
-        >
-          <Board3D fen={fen} onMove={handleMove} gameId={gameId} />
-        </Suspense>
-      ) : (
-        <Board2D
-          fen={fen}
-          onMove={handleMove}
-          orientation="white"
-          gameId={gameId}
+      {pantalla === 'partida' ? (
+        <GameView
+          vista={vistaEfectiva}
+          onVolver={() => setPantalla('tablero')}
         />
+      ) : (
+        <>
+          {vistaEfectiva === '3d' ? (
+            <Suspense
+              fallback={
+                <p className="aviso-webgl" role="status">
+                  Cargando tablero 3D…
+                </p>
+              }
+            >
+              <Board3D fen={fen} onMove={handleMove} gameId={gameId} />
+            </Suspense>
+          ) : (
+            <Board2D
+              fen={fen}
+              onMove={handleMove}
+              orientation="white"
+              gameId={gameId}
+            />
+          )}
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={() => setPantalla('partida')}
+          >
+            Jugar contra Stockfish
+          </button>
+          <button type="button" className="btn-primary">
+            Empezar a entrenar
+          </button>
+        </>
       )}
-      <button type="button" className="btn-primary">
-        Empezar a entrenar
-      </button>
     </main>
   )
 }
