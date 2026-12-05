@@ -3,8 +3,10 @@ import type { JSX } from 'react'
 import Board2D from './ui/Board2D'
 import GameView from './ui/GameView'
 import AnalysisPanel from './ui/AnalysisPanel'
+import PuzzlePlayer from './ui/PuzzlePlayer'
 import { webglDisponible } from './ui/webgl'
 import { makeMove, newGame } from './api/tauri'
+import type { Puzzle } from './api/tauri'
 
 // Three.js pesa ~600 KB: solo se descarga cuando se elige la vista 3D.
 const Board3D = lazy(() => import('./ui/Board3D'))
@@ -55,9 +57,13 @@ export default function App(): JSX.Element {
   const [vista, setVista] = useState<VistaTablero>(leerVista)
   // Navegación mínima por estado (Ruling P10, extendida por la Task 8):
   // el tablero libre sigue en `/` y «Jugar contra Stockfish» monta
-  // GameView; `/analisis` monta AnalysisPanel y `/puzzles` es un
-  // marcador hasta la Task 9.
+  // GameView; `/analisis` monta AnalysisPanel y `/puzzles` monta el
+  // jugador de puzzles (Task 9). Un puzzle convertido desde el análisis
+  // viaja aquí por estado (el router es por estado, Ruling P4).
   const [ruta, setRuta] = useState<Ruta>(rutaInicial)
+  const [puzzleConvertido, setPuzzleConvertido] = useState<Puzzle | null>(
+    null,
+  )
   const webgl = useMemo(() => webglDisponible(), [])
 
   const irA = useCallback((nueva: Ruta): void => {
@@ -177,12 +183,14 @@ export default function App(): JSX.Element {
           onVolver={() => irA('tablero')}
         />
       ) : ruta === 'analisis' ? (
-        <AnalysisPanel />
+        <AnalysisPanel
+          onConvertirEnPuzzle={(puzzle) => {
+            setPuzzleConvertido(puzzle)
+            irA('puzzles')
+          }}
+        />
       ) : ruta === 'puzzles' ? (
-        <section aria-label="Puzzles">
-          <h2 className="titulo">Puzzles</h2>
-          <p className="subtitulo">Los puzzles llegan en la próxima tarea.</p>
-        </section>
+        <PuzzlePlayer puzzleConvertido={puzzleConvertido} />
       ) : (
         <>
           {vistaEfectiva === '3d' ? (

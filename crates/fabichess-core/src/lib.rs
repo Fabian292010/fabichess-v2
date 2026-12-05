@@ -7,6 +7,7 @@ pub mod engine;
 pub mod error;
 pub mod games;
 pub mod plan;
+pub mod puzzles;
 pub mod stockfish;
 
 /// Versión del núcleo (misma que la del workspace).

@@ -27,6 +27,9 @@ use fabichess_core::games::{
     GameSession, GameSummary, MoveResult,
 };
 use fabichess_core::plan::{plan_day as core_plan_day, PlanDay, Progress};
+use fabichess_core::puzzles::{
+    check_solution as core_check_solution, Puzzle, PuzzleVerdict,
+};
 use fabichess_core::stockfish::StockfishEngine;
 use tauri::{AppHandle, Manager, State};
 
@@ -201,6 +204,16 @@ pub fn classify_move(
 #[tauri::command]
 pub fn accuracy(moves: Vec<AnalyzedMove>) -> f64 {
     core_accuracy(&moves)
+}
+
+/// Veredicto de las jugadas del usuario (`moves`, en orden) contra la
+/// solución de un puzzle. Función pura: solo delega en `puzzles.rs`.
+/// La solución lleva las jugadas del usuario en los índices pares y
+/// las respuestas del rival en los impares; solo se verifican las del
+/// usuario (ver `puzzles.rs`).
+#[tauri::command]
+pub fn check_solution(puzzle: Puzzle, moves: Vec<String>) -> PuzzleVerdict {
+    core_check_solution(&puzzle, &moves)
 }
 
 /// Día `day` del plan (1..=84).

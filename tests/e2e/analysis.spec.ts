@@ -71,14 +71,19 @@ test('clic en una jugada muestra esa posición en el tablero', async ({
   ).toHaveCount(0)
 })
 
-test('Convertir en puzzle avisa que llega en la próxima tarea', async ({
+test('Convertir en puzzle solo funciona con un error', async ({
   page,
 }) => {
   await analizarPgn(page, '1. d4 d5 2. c4 e6 *')
   await expect(page.getByText('Precisión (Stockfish, en la app)')).toBeVisible()
   await page.locator('[data-move-list] [data-move-index="0"]').click()
   await page.getByRole('button', { name: 'Convertir en puzzle' }).click()
-  await expect(page.getByText(/puzzles llegan en la próxima tarea/i)).toBeVisible()
+  // 1. d4 no es un error: el botón explica que solo un error se
+  // convierte en puzzle (la conversión de un error se prueba en
+  // puzzles.spec.ts, con el signo forzado por el mock).
+  await expect(
+    page.getByText('Solo se puede convertir un error en puzzle.'),
+  ).toBeVisible()
 })
 
 test('fallo del motor: Reintentar repite el análisis sin recargar', async ({

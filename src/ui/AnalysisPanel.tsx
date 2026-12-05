@@ -54,7 +54,8 @@ import {
   classifyMove,
   importPgn,
 } from '../api/tauri'
-import type { AnalyzedMove, EvalInfo, Sign } from '../api/tauri'
+import type { AnalyzedMove, EvalInfo, Puzzle, Sign } from '../api/tauri'
+import { RATING_PUZZLE_CONVERTIDO } from '../puzzles/data'
 import './AnalysisPanel.css'
 
 // Profundidad fija de búsqueda de Stockfish por posición.
@@ -197,7 +198,12 @@ function formatearCpBlancas(cp: number | null): string {
   return peones > 0 ? `+${peones.toFixed(1)}` : peones.toFixed(1)
 }
 
-export default function AnalysisPanel(): JSX.Element {
+export default function AnalysisPanel({
+  onConvertirEnPuzzle,
+}: {
+  // La App recibe el puzzle creado y navega a `/puzzles` (Ruling P13).
+  onConvertirEnPuzzle?: (puzzle: Puzzle) => void
+}): JSX.Element {
   const [pgn, setPgn] = useState('')
   const [fase, setFase] = useState<Fase>('listo')
   const [error, setError] = useState<string | null>(null)
@@ -576,11 +582,39 @@ export default function AnalysisPanel(): JSX.Element {
               <p>Mejor jugada: {mejores[seleccionada!] ?? '—'}</p>
               <button
                 type="button"
-                onClick={() =>
-                  setMensajePuzzle(
-                    'Los puzzles llegan en la próxima tarea.',
-                  )
-                }
+                onClick={() => {
+                  if (seleccionada === null) return
+                  // Solo un error se convierte en puzzle: la posición es
+                  // la anterior a la jugada errada y la solución es la
+                  // mejor jugada. La dificultad es un valor fijo
+                  // documentado, no calculado.
+                  const signo = analizados[seleccionada].sign
+                  if (
+                    signo !== 'inaccuracy' &&
+                    signo !== 'mistake' &&
+                    signo !== 'blunder' &&
+                    signo !== 'missed-win'
+                  ) {
+                    setMensajePuzzle(
+                      'Solo se puede convertir un error en puzzle.',
+                    )
+                    return
+                  }
+                  const mejor = mejores[seleccionada]
+                  if (!mejor) {
+                    setMensajePuzzle(
+                      'No hay mejor jugada para convertir en puzzle.',
+                    )
+                    return
+                  }
+                  onConvertirEnPuzzle?.({
+                    id: 'convertido',
+                    fen: fens[seleccionada],
+                    solution: [mejor],
+                    themes: ['de tu partida'],
+                    rating: RATING_PUZZLE_CONVERTIDO,
+                  })
+                }}
               >
                 Convertir en puzzle
               </button>

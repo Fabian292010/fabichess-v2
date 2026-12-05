@@ -58,6 +58,18 @@ export type PlanDay = {
   puzzleIds: string[]
 }
 
+// Espejo TS de `Puzzle` (puzzles.rs). `rating` es la dificultad elegida
+// por el autor del puzzle (contenido, no una estadística medida).
+export type Puzzle = {
+  id: string
+  fen: string
+  solution: string[]
+  themes: string[]
+  rating: number
+}
+
+export type PuzzleVerdict = 'solved' | 'failed' | 'in-progress'
+
 export function newGame(): Promise<string> {
   return invoke<string>('new_game')
 }
@@ -104,6 +116,13 @@ export function classifyMove(
 
 export function accuracy(moves: AnalyzedMove[]): Promise<number> {
   return invoke<number>('accuracy', { moves })
+}
+
+export function checkSolution(
+  puzzle: Puzzle,
+  moves: string[],
+): Promise<PuzzleVerdict> {
+  return invoke<PuzzleVerdict>('check_solution', { puzzle, moves })
 }
 
 export function getPlanDay(day: number): Promise<PlanDay> {

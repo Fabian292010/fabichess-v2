@@ -26,10 +26,13 @@
 // Ganchos de solo-test (`window.__MOCK_*`, leídos en cada `invoke`):
 // `__MOCK_ANALYZE_DELAY_MS` retrasa `analyze_position`,
 // `__MOCK_NEWGAME_DELAY_MS` retrasa `new_game`,
-// `__MOCK_NEWGAME_FAIL_ONCE` hace fallar una sola vez `new_game` y
+// `__MOCK_NEWGAME_FAIL_ONCE` hace fallar una sola vez `new_game`,
 // `__MOCK_ANALYZE_FAIL_ONCE` hace fallar una sola vez
-// `analyze_position`. Solo los activan los specs; sin ellos el mock se
-// comporta igual.
+// `analyze_position`, `__MOCK_LEGAL_MOVES_DELAY_MS` retrasa
+// `legal_moves` y `__MOCK_CLASSIFY_SIGN` fija el signo que devuelve
+// `classify_move` (para probar «Convertir en puzzle» sin depender de
+// que el análisis simulado produzca un error). Solo los activan los
+// specs; sin ellos el mock se comporta igual.
 import type { Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -77,6 +80,17 @@ export const mockTauriInit =
   '  return n === 0 ? 0 : suma / n;\n' +
   '};\n' +
   'const __VALOR_PIEZA = { p: 100, n: 300, b: 300, r: 500, q: 900 };\n' +
+  // Veredicto de puzzles: espejo JS de `check_solution` en
+  // `puzzles.rs` (las jugadas del usuario van en los índices pares de
+  // la solución; las impares son respuestas del rival).
+  'const __checkSolution = (puzzle, moves) => {\n' +
+  '  const esperadas = Math.ceil(puzzle.solution.length / 2);\n' +
+  '  if (moves.length > esperadas) return "failed";\n' +
+  '  for (let i = 0; i < moves.length; i++) {\n' +
+  '    if (moves[i] !== puzzle.solution[2 * i]) return "failed";\n' +
+  '  }\n' +
+  '  return moves.length === esperadas ? "solved" : "in-progress";\n' +
+  '};\n' +
   'const __material = (fen) => {\n' +
   '  let w = 0, b = 0;\n' +
   '  for (const ch of fen.split(" ")[0]) {\n' +
@@ -101,6 +115,9 @@ export const mockTauriInit =
   '      return id;\n' +
   '    }\n' +
   "    if (cmd === 'legal_moves') {\n" +
+  '      if (window.__MOCK_LEGAL_MOVES_DELAY_MS) {\n' +
+  '        await new Promise((r) => setTimeout(r, window.__MOCK_LEGAL_MOVES_DELAY_MS));\n' +
+  '      }\n' +
   '      return new __Chess(args.fen).moves();\n' +
   '    }\n' +
   "    if (cmd === 'analyze_position') {\n" +
@@ -137,7 +154,11 @@ export const mockTauriInit =
   "      return { moves, result: m && m[1] !== '*' ? m[1] : null };\n" +
   '    }\n' +
   "    if (cmd === 'classify_move') {\n" +
+  '      if (window.__MOCK_CLASSIFY_SIGN) return window.__MOCK_CLASSIFY_SIGN;\n' +
   '      return __classifyMove(args.evalBeforeCp, args.evalAfterCp, args.played, args.best, args.isSacrifice);\n' +
+  '    }\n' +
+  "    if (cmd === 'check_solution') {\n" +
+  '      return __checkSolution(args.puzzle, args.moves);\n' +
   '    }\n' +
   "    if (cmd === 'accuracy') {\n" +
   '      return __accuracy(args.moves);\n' +
