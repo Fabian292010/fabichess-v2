@@ -1,0 +1,261 @@
+---
+name: verify-fabichess
+description: "Verifica FabiChess v2 manejando la app Tauri real como un usuario: arranca el binario o el dev server, juega contra Stockfish, analiza un PGN, resuelve un puzzle y completa un día del plan, capturando capturas, estado SQLite y logs como evidencia. Úsala cuando haya que probar que una feature funciona de verdad en la app, no solo en tests."
+---
+
+# verify-fabichess
+
+Skill de verificación de FabiChess v2 (Tauri 2 + React + núcleo Rust).
+Generada con la metodología `create-verification-skill`: cada dato de
+esta skill se verificó en el repo (rutas, selectores, comandos IPC,
+puertos, binarios) y se probó manejando una feature real el 2026-12-05
+(ver `evidence/2026-12-05-step4/step4-log.md`).
+
+**Reglas duras del proyecto (nunca se rompen en una verificación):**
+nunca mostrar Elo estimado por partida; nunca inventar números
+(precisión, rachas, piezas reconocidas: si no hay dato, se dice
+«sin datos todavía»); nunca descargar de YouTube; las llaves (Lichess,
+YouTube) solo en Ajustes o en el entorno, nunca en código ni en la
+evidencia; la UI está en español; piezas estilo Neo; tema oscuro
+cinematográfico.
+
+## Superficie
+
+- **App Tauri 2** (`src-tauri/`, producto `FabiChess v2`,
+  identificador `com.fabichess.app`). Frontend React + TypeScript en
+  `src/` (Vite), servido en dev por `http://localhost:1420` y en el
+  build por `dist/`. Núcleo de ajedrez en Rust (`crates/`,
+  `src-tauri/src/commands.rs`).
+- **Rutas (sin router: `src/App.tsx` lee `window.location.pathname`):**
+  `/` tablero libre y partida contra el motor, `/analisis` análisis de
+  PGN, `/puzzles` puzzles, `/plan` plan de 84 días, `/panel` panel de
+  progreso, `/ajustes` ajustes.
+- **Datos:** SQLite en `<app_data_dir>/app.db`
+  (`crates/fabichess-core/src/db.rs` vía `commands::db_path` en
+  `src-tauri/src/commands.rs`; en Linux dev es
+  `~/.local/share/com.fabichess.app/app.db`). El progreso del plan
+  (días completados, XP, racha) vive ahí, no en el frontend.
+- **Motor:** Stockfish 17.1 como sidecar externo
+  (`src-tauri/binaries/stockfish-x86_64-unknown-linux-gnu`, declarado
+  en `tauri.conf.json` → `bundle.externalBin: ["binaries/stockfish"]`).
+  El frontend lo usa solo vía IPC (`best_move`, `analyze_position`).
+- **Comandos IPC** (`src-tauri/src/lib.rs`, `generate_handler!`;
+  envoltorios tipados en `src/api/tauri.ts`): `new_game`,
+  `legal_moves`, `make_move`, `analyze_position`, `best_move`,
+  `import_pgn`, `classify_move`, `accuracy`, `narrate`, `book_move`,
+  `check_solution`, `get_plan_day`, `save_progress`, `load_progress`.
+
+## Entorno (hechos de esta VM, verificados 2026-12-05)
+
+- `cargo` 1.100.1 en `~/.cargo/bin` (NO está en el PATH por defecto):
+  `export PATH="$HOME/.cargo/bin:$PATH"`.
+- Node 24, npm 10.9.4. Playwright usa el Chromium cacheado en
+  `~/.cache/ms-playwright/chromium-1255` (`playwright.config.ts` ya lo
+  fija; baseURL `http://127.0.0.1:4173`).
+- **Prefijo local de dependencias del sistema** (esta VM no puede
+  instalar paquetes por un conflicto de `libzstd1`; en la PC de Fabián
+  no hace falta: allí vale `apt install libgtk-3-dev
+  libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev`):
+  `/home/hatch/workspace/.tauri-prefix` (51 paquetes `-dev` + 21
+  runtime extraídos con `dpkg-deb -x`, fuera del repo). Para
+  `cargo check` / `cargo tauri build`, con `export` en líneas separadas:
+  ```bash
+  export PATH="$HOME/.cargo/bin:$PATH"
+  PREFIX=/home/hatch/workspace/.tauri-prefix
+  export PKG_CONFIG_PATH=$PREFIX/usr/lib/x86_64-linux-gnu/pkgconfig:$PREFIX/usr/share/pkgconfig
+  export CFLAGS="-I$PREFIX/usr/include" CXXFLAGS="-I$PREFIX/usr/include"
+  export RUSTFLAGS="-L native=/tmp/fabichess-linkfix -L native=$PREFIX/usr/lib/x86_64-linux-gnu"
+  ```
+  `/tmp/fabichess-linkfix/` son symlinks a `/lib/x86_64-linux-gnu/`
+  que resuelven el enlazado (los `.so` del prefijo apuntan a `.so.0`
+  del sistema). Sigue siendo necesario para `tauri build` en esta VM.
+- **`tauri build` reescribe `src-tauri/Cargo.toml` de forma cosmética**
+  (`tauri = "2"` → `tauri = { version = "2", features = [] }`).
+  Revertir con `git checkout -- src-tauri/Cargo.toml` antes de
+  commitear; reaparece en cada build local.
+- **Límites conocidos de esta VM (no del proyecto):** al binario
+  release le faltan en runtime `libdw.so.1`, `libEGL.so.1` y
+  `libevdev.so.2` (`ldd target/release/fabichess` con el prefijo en
+  `LD_LIBRARY_PATH` solo deja esas tres) y no hay FUSE (el AppImage no
+  se puede montar). No hay `WebKitWebDriver` en la VM: `tauri-driver`
+  arranca pero aborta con `can not find binary WebKitWebDriver in the
+  PATH`. En una máquina con display y las dependencias de Tauri
+  instaladas, estos bloqueos no existen.
+
+## Launch
+
+El camino real es el **binario Tauri con tauri-driver**. La vista
+previa web es solo superficie de reserva (ver Drive).
+
+### A. Binario real (camino principal, máquina con display)
+
+```bash
+export PATH="$HOME/.cargo/bin:$PATH"
+# 1. Compilar (una vez; con el env del prefijo solo si hace falta en esta VM)
+cargo tauri build   # binario en src-tauri/target/release/fabichess
+# 2. Servidor WebDriver de Tauri (puerto 4444 por defecto)
+tauri-driver &
+# 3. Arrancar la app bajo el driver (el driver la lanza y la maneja)
+#    con WebKitWebDriver disponible en el PATH (Linux) o el driver
+#    nativo de la plataforma. Guardar los PIDs de AMBOS procesos.
+```
+
+Listo significa: la ventana `FabiChess v2` (1280×800, título en
+`tauri.conf.json`) está visible y el tablero de `/` responde. Un
+proceso que responde no basta: hay que ver el tablero.
+
+**Datos vacíos:** antes de lanzar, renombrar (no borrar) el
+directorio de datos si existe, para partir de cero:
+
+```bash
+mv ~/.local/share/com.fabichess.app ~/.local/share/com.fabichess.app.bak  # Linux
+```
+
+La app crea `app.db` sola al arrancar (migración en `db.rs`); sin
+DB previa, el plan muestra 0 días y el panel «1 de 84 días» sin
+completar. Restaurar el `.bak` en Cleanup si se apartó el real.
+
+### B. Vista previa web (reserva, sin runtime Tauri)
+
+Solo cuando no hay display ni binario usable. Playwright ya la sirve
+sola (`playwright.config.ts`: `webServer` = `npm run build && npm run
+preview -- --port 4173 --strictPort`, baseURL
+`http://127.0.0.1:4173`). En este modo el runtime Rust NO existe y el
+frontend usa el mock de `tests/e2e/mock-tauri.ts`: **el mock no es
+Stockfish** (`analyze_position` devuelve balance material, `best_move`
+la primera jugada legal; ver el encabezado de ese archivo). Lo que se
+prueba aquí es el cableado de la UI, nunca el motor. Toda evidencia de
+esta superficie debe decir «web + mock», nunca «Stockfish real».
+
+## Doctor
+
+Antes de manejar nada, y siempre que algo se vea raro, correr este
+chequeo de solo lectura. Si algo falla, no se maneja: se arregla o se
+reporta el bloqueador exacto.
+
+```bash
+export PATH="$HOME/.cargo/bin:$PATH"
+ls -l target/release/fabichess src-tauri/binaries/stockfish-x86_64-unknown-linux-gnu
+file target/release/fabichess            # ELF 64-bit esperado
+printf 'uci\nisready\nquit\n' | target/release/stockfish
+# esperado: "id name Stockfish 17.1", "uciok", "readyok"
+tauri-driver --help >/dev/null && echo "tauri-driver OK"
+which WebKitWebDriver || echo "FALTA WebKitWebDriver: tauri-driver no podra manejar la app"
+ls ~/.local/share/com.fabichess.app/app.db 2>/dev/null || echo "sin app.db previo (datos vacios)"
+```
+
+Doctor en verde = binario presente, sidecar Stockfish responde UCI,
+`tauri-driver` instalado y su driver nativo en el PATH, datos vacíos o
+apartados. Si el binario no arranca, `ldd target/release/fabichess |
+grep "not found"` dice qué librería falta (en esta VM: `libdw.so.1`,
+`libEGL.so.1`, `libevdev.so.2`).
+
+## Drive
+
+Harness: **Playwright + tauri-driver** contra el binario real (A) o,
+de reserva, Playwright contra la vista previa (B). Nunca coordenadas
+ni tabulación: selectores estables verificados en el repo.
+
+Selectores reales (verificados por grep/lectura en `src/` y
+`tests/e2e/`; todos existen en el código):
+
+| Selector | Qué es | Dónde |
+|---|---|---|
+| `[data-board="2d"] [data-square="e4"]` | casilla del tablero 2D | `src/ui/Board2D.tsx:248,254` |
+| `[data-board="3d"] [data-square="e4"]` | casilla del tablero 3D | `src/ui/Board3D.tsx:565,581` |
+| `[data-square="d4"] [data-piece="wP"]` | pieza blanca en una casilla | `Board2D.tsx` / `Board3D.tsx` |
+| `[data-move-list]` | historial de jugadas (`<ol>`) | `src/ui/GameView.tsx:392`, `AnalysisPanel.tsx:541` |
+| `[data-resultado]` | resultado de la partida | `src/ui/GameView.tsx:387` |
+| `[data-board-locked]` | tablero bloqueado (puzzle) | `src/ui/PuzzlePlayer.tsx:386` |
+| `[data-clock]` | reloj del puzzle | `src/ui/PuzzlePlayer.tsx:382` |
+| `[data-puzzle-id="horquilla"]` | puzzle por id | `src/ui/PuzzlePlayer.tsx:466` |
+| `[data-premove-select]`, `[data-premove]` | premove en puzzles | `tests/e2e/puzzles.spec.ts` |
+
+Botones y etiquetas por rol (nombres exactos en español, verificados
+en `src/ui/` y `tests/e2e/`):
+
+- Jugar: `getByRole('button', { name: 'Jugar contra Stockfish' })`,
+  grupo `Color` (`Blancas` / `Negras`, `GameView.tsx:305,311`),
+  `aria-label="Nivel"` (niveles 1–5, profundidad 1/3/5/8/11),
+  `Rendirse`, `Nueva partida`, `Ofrecer tablas`, `Volver al tablero`.
+- Análisis: `getByLabel('Pegar PGN')`, botón `Analizar`, texto
+  `Precisión (Stockfish, en la app)`, botón `Convertir en puzzle`,
+  etiqueta `Coach Aurelio`.
+- Puzzles: lista `aria-label="Lista de puzzles"`, ids reales en
+  `src/puzzles/data.ts`: `mate-trasera`, `mate-dama`, `mate-asfixiado`,
+  `sac-f7`, `horquilla`, `clavada`, `final-peon`, `mate-torre-2`.
+- Plan: `getByRole('heading', { name: 'Plan de 84 días' })`, botón
+  `Completar día`, texto `Día N completado. ¡Sigue así!`; panel:
+  heading `Panel`, `.panel-datos` con `1 de 84 días`.
+
+**Cómo se mueve una pieza (patrón real de `tests/e2e/play.spec.ts`):**
+la cuadrícula `[data-square]` es un gancho de testeo con
+`pointer-events: none`; el arrastre real cae sobre chessground, por
+eso se usa `force: true`:
+
+```ts
+await page.locator('[data-square="d2"]')
+  .dragTo(page.locator('[data-square="d4"]'), { force: true })
+await expect(page.locator('[data-move-list]')).toContainText('1. d4')
+```
+
+**Corrección al plan:** el plan citaba `data-square` y
+`data-move-list` sin más; en el repo el tablero 2D y el 3D comparten
+`data-square`, así que el selector debe cualificarse con
+`[data-board="2d"]` o `[data-board="3d"]` cuando ambos puedan estar
+presentes. `[data-move-list]` existe en dos vistas (`GameView` y
+`AnalysisPanel`); cualificar por la ruta visitada.
+
+El mapa de features con los journeys completos está en
+`features/README.md`.
+
+## Evidence
+
+Dónde va: `docs/verify-fabichess/evidence/<AAAA-MM-DD>-<feature>/`
+(dentro del repo; ignorado por git salvo su `README.md` — la
+evidencia no se commitea, solo la skill). Cada corrida deja:
+
+- captura(s) PNG del antes/después de la acción y del estado final;
+- texto observable: contenido de `[data-move-list]`, resultado,
+  precisión rotulada, estado del panel;
+- **efectos secundarios reales:** `sqlite3
+  ~/.local/share/com.fabichess.app/app.db "SELECT ..."` sobre la
+  tabla de progreso tras completar un día (el archivo debe cambiar);
+- logs del proceso lanzado (stdout/stderr) si hubo error.
+
+**Estándar de prueba:** se ejerce la ruta real de usuario (clic,
+arrastre, tecleo en el campo), nunca setters internos
+(`window.__MOCK_*` solo existen en los e2e y no cuentan como prueba
+de la app real), ni endpoints de solo-test. Se captura la acción Y el
+estado resultante, no solo la pantalla final. El mock e2e solo se usa
+donde la frontera de producción ya lo aísla (vista previa web sin
+runtime Tauri) y su evidencia se rotula «web + mock». Un journey sin
+su precondición reporta el fallo y el motivo en `Gotchas`, nunca se
+debilita el journey para que pase.
+
+## Cleanup
+
+Matar **solo lo que esta corrida arrancó**, por PID guardado, nunca
+por nombre de proceso (`pkill fabichess` mataría la sesión del
+usuario):
+
+```bash
+kill <PID_APP> <PID_TAUDRI_DRIVER> <PID_PREVIEW> 2>/dev/null
+# restaurar los datos apartados, si se apartaron:
+mv ~/.local/share/com.fabichess.app.bak ~/.local/share/com.fabichess.app
+git checkout -- src-tauri/Cargo.toml   # si un build local lo reescribió
+```
+
+El cleanup **nunca borra la evidencia**: lo de
+`docs/verify-fabichess/evidence/` sobrevive. Después de cada intento
+fallido también se corre el cleanup, para no dejar procesos ni puertos
+(4444, 1420, 4173) ocupados. Tras el cleanup, verificar que la
+evidencia sigue en su ruta; un cleanup que se come la prueba es un
+fallo de la skill, no de la app.
+
+## Helpers
+
+No hay scripts auxiliares: los comandos de Launch, Doctor y Cleanup
+están inline arriba y son los únicos que hacen falta. Si una futura
+corrida necesita un helper (p. ej. volcar `app.db`), se añade como
+script ejecutable en esta carpeta y se documenta su invocación aquí.

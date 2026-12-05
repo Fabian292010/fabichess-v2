@@ -8,3 +8,5 @@ tsconfig.tsbuildinfo
 src-tauri/binaries/
 test-results/
 playwright-report/
+docs/verify-fabichess/evidence/*
+!docs/verify-fabichess/evidence/README.md
