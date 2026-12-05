@@ -7,5 +7,9 @@ description = "Núcleo de FabiChess v2: reglas de ajedrez, motores, datos y coac
 
 [dependencies]
 pgn-reader = "0.29"
+serde = { version = "1", features = ["derive"] }
 shakmaty = "0.29"
 thiserror = "2"
+
+[dev-dependencies]
+serde_json = "1"

@@ -4,6 +4,7 @@
 //! sirve. Eso deja abierta la puerta al fallback de iOS/Android, donde el
 //! sidecar no puede arrancar (ver `tauri.conf.json` y el informe de la tarea).
 
+use serde::Serialize;
 use thiserror::Error;
 
 /// Profundidad de análisis por defecto (la del plan: 13).
@@ -44,7 +45,11 @@ pub enum EngineError {
 }
 
 /// Evaluación de una posición según el motor.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+///
+/// Se serializa a JSON con los campos en camelCase (`scoreCp`, `mateIn`,
+/// `bestMove`, `pv`) para que el espejo TS de `src/api/tauri.ts` coincida.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct EvalInfo {
     /// Ventaja en centipeones desde el punto de vista del bando que mueve.
     /// `None` cuando la evaluación es un mate.

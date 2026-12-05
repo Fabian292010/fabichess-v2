@@ -766,6 +766,8 @@ name = "fabichess-core"
 version = "0.1.0"
 dependencies = [
  "pgn-reader",
+ "serde",
+ "serde_json",
  "shakmaty 0.29.4",
  "thiserror 2.0.21",
 ]

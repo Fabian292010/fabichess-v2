@@ -1,0 +1,99 @@
+// Espejo TS del contrato IPC (commands.rs). Los nombres de campo están en
+// camelCase: Rust serializa con `serde(rename_all = "camelCase")`, así que
+// estos tipos coinciden campo a campo con el JSON que devuelven los
+// comandos. Los demás módulos consumen estos tipos sin redefinirlos.
+
+import { invoke } from '@tauri-apps/api/core'
+
+export type EvalInfo = {
+  scoreCp: number | null
+  mateIn: number | null
+  bestMove: string
+  pv: string[]
+}
+
+export type Sign =
+  | 'brilliant'
+  | 'best'
+  | 'excellent'
+  | 'good'
+  | 'book'
+  | 'forced'
+  | 'inaccuracy'
+  | 'mistake'
+  | 'blunder'
+  | 'missed-win'
+
+export type AnalyzedMove = {
+  san: string
+  sign: Sign
+  evalBeforeCp: number | null
+  evalAfterCp: number | null
+}
+
+export type Progress = {
+  day: number
+  xp: number
+  level: number
+  streakDays: number
+  completedDays: number[]
+}
+
+export type MoveResult = {
+  fen: string
+  san: string
+}
+
+export type GameSummary = {
+  moves: string[]
+  result: string | null
+}
+
+export type PlanDay = {
+  day: number
+  month: number
+  title: string
+  lesson: string
+  exercises: string[]
+  puzzleIds: string[]
+}
+
+export function newGame(): Promise<string> {
+  return invoke<string>('new_game')
+}
+
+export function legalMoves(gameId: string, fen: string): Promise<string[]> {
+  return invoke<string[]>('legal_moves', { gameId, fen })
+}
+
+export function makeMove(gameId: string, san: string): Promise<MoveResult> {
+  return invoke<MoveResult>('make_move', { gameId, san })
+}
+
+export function analyzePosition(
+  fen: string,
+  depth: number,
+  multipv: number,
+): Promise<EvalInfo> {
+  return invoke<EvalInfo>('analyze_position', { fen, depth, multipv })
+}
+
+export function bestMove(fen: string, engine: string): Promise<string> {
+  return invoke<string>('best_move', { fen, engine })
+}
+
+export function importPgn(pgn: string): Promise<GameSummary> {
+  return invoke<GameSummary>('import_pgn', { pgn })
+}
+
+export function getPlanDay(day: number): Promise<PlanDay> {
+  return invoke<PlanDay>('get_plan_day', { day })
+}
+
+export function saveProgress(progress: Progress): Promise<void> {
+  return invoke<void>('save_progress', { progress })
+}
+
+export function loadProgress(): Promise<Progress> {
+  return invoke<Progress>('load_progress')
+}
