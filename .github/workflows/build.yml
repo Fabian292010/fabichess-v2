@@ -55,6 +55,18 @@ jobs:
           cache: npm
       - uses: dtolnay/rust-toolchain@stable
       - run: npm ci
+      # Stockfish es sidecar de Tauri (`externalBin: ["binaries/stockfish"]`)
+      # y `src-tauri/binaries/` está en .gitignore, así que no está en el
+      # repo: se descarga Stockfish 17.1 oficial (AVX2) y se coloca con el
+      # nombre que Tauri espera para este target.
+      - name: Descargar Stockfish 17.1 (sidecar)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path src-tauri/binaries | Out-Null
+          Invoke-WebRequest -Uri https://github.com/official-stockfish/Stockfish/releases/download/sf_17.1/stockfish-windows-x86-64-avx2.zip -OutFile $env:TEMP/stockfish.zip
+          Expand-Archive -Path $env:TEMP/stockfish.zip -DestinationPath $env:TEMP/sf -Force
+          Copy-Item $env:TEMP/sf/stockfish-windows-x86-64-avx2.exe src-tauri/binaries/stockfish-x86_64-pc-windows-msvc.exe
+          if (-not (Test-Path src-tauri/binaries/stockfish-x86_64-pc-windows-msvc.exe)) { throw "No se descargo Stockfish" }
       # tauri-action instala NSIS/WiX y compila `tauri build` con los
       # targets de tauri.conf.json (nsis en Windows).
       - uses: tauri-apps/tauri-action@v0
@@ -139,6 +151,17 @@ jobs:
           cache: npm
       - uses: dtolnay/rust-toolchain@stable
       - run: npm ci
+      # Stockfish es sidecar de Tauri (igual que en Windows): se descarga
+      # Stockfish 17.1 oficial (AVX2) y se coloca con el nombre que Tauri
+      # espera para este target.
+      - name: Descargar Stockfish 17.1 (sidecar)
+        run: |
+          mkdir -p src-tauri/binaries
+          curl -L -o /tmp/stockfish.tar https://github.com/official-stockfish/Stockfish/releases/download/sf_17.1/stockfish-ubuntu-x86-64-avx2.tar
+          tar -xf /tmp/stockfish.tar -C /tmp
+          cp /tmp/stockfish-ubuntu-x86-64-avx2 src-tauri/binaries/stockfish-x86_64-unknown-linux-gnu
+          chmod +x src-tauri/binaries/stockfish-x86_64-unknown-linux-gnu
+          echo quit | ./src-tauri/binaries/stockfish-x86_64-unknown-linux-gnu | head -2
       # tauri-action instala las dependencias del sistema (webkit2gtk,
       # libappindicator, librsvg, patchelf) y compila `tauri build`
       # con los targets de tauri.conf.json (appimage + deb en Linux).
