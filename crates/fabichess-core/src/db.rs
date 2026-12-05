@@ -178,18 +178,23 @@ pub fn completion_dates(db_path: &Path) -> DbResult<Vec<String>> {
 /// desde los datos reales:
 /// - cada día nuevo de `completed_days` se registra en `plan_days`
 ///   con la fecha de hoy (los ya registrados conservan su fecha);
-/// - la racha se recalcula desde las fechas de `plan_days`;
+/// - la racha se recalcula desde las fechas de `plan_days`, anclada
+///   a hoy (ver `streak_days` en `plan.rs`);
 /// - el nivel se recalcula desde el XP (`xp / 100 + 1`).
+///
+/// Todo se escribe en una sola transacción: si falla a mitad, nada
+/// queda a medias (ni días registrados sin su fila de `progress`).
 pub fn save_progress(db_path: &Path, progress: &Progress) -> DbResult<Progress> {
-    let conn = open(db_path)?;
+    let mut conn = open(db_path)?;
+    let tx = conn.transaction()?;
     let hoy = today_iso();
     for day in &progress.completed_days {
-        conn.execute(
+        tx.execute(
             "INSERT OR IGNORE INTO plan_days (day, completed_date) VALUES (?1, ?2)",
             params![day, hoy],
         )?;
     }
-    let fechas = fechas_desde(&conn)?;
+    let fechas = fechas_desde(&tx)?;
     let mut dias: Vec<u8> = progress.completed_days.clone();
     dias.sort_unstable();
     dias.dedup();
@@ -197,7 +202,7 @@ pub fn save_progress(db_path: &Path, progress: &Progress) -> DbResult<Progress> 
         day: progress.day,
         xp: progress.xp,
         level: level_for_xp(progress.xp),
-        streak_days: streak_days(&fechas),
+        streak_days: streak_days(&fechas, &hoy),
         completed_days: dias,
     };
     let dias_txt = corregido
@@ -206,7 +211,7 @@ pub fn save_progress(db_path: &Path, progress: &Progress) -> DbResult<Progress> 
         .map(|d| d.to_string())
         .collect::<Vec<_>>()
         .join(",");
-    conn.execute(
+    tx.execute(
         "INSERT INTO progress (id, day, xp, level, streak_days, completed_days)
          VALUES (1, ?1, ?2, ?3, ?4, ?5)
          ON CONFLICT(id) DO UPDATE SET
@@ -220,6 +225,7 @@ pub fn save_progress(db_path: &Path, progress: &Progress) -> DbResult<Progress> 
             dias_txt
         ],
     )?;
+    tx.commit()?;
     Ok(corregido)
 }
 

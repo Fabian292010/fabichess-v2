@@ -4,6 +4,7 @@ import { loadProgress } from '../api/tauri'
 import type { Progress } from '../api/tauri'
 import { hasProgressData, planPercent } from '../plan/curriculum'
 import './Dashboard.css'
+import './shared.css'
 
 // Panel de progreso (Task 10): racha, XP, nivel y progreso del plan,
 // solo con números reales.

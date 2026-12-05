@@ -10,7 +10,8 @@
 //! - XP: 10 por día completado (`XP_PER_DAY`).
 //! - Nivel: `xp / 100 + 1` (`level_for_xp`).
 //! - Racha: días de calendario seguidos con al menos un día completado,
-//!   contados hacia atrás desde la última fecha registrada (`streak_days`).
+//!   contados hacia atrás desde hoy (`streak_days`, anclada a la fecha
+//!   de hoy: si la última fecha es anterior a ayer, la racha es 0).
 //!   Un hueco en el calendario rompe la racha. Las fechas viven en la
 //!   tabla `plan_days` de `db.rs`; aquí solo se calculan.
 //! - El día avanza solo cuando se completa el día actual (máx. 84).
@@ -142,7 +143,14 @@ pub fn parse_iso_date(s: &str) -> Option<i64> {
     if !(1..=12).contains(&month) || !(1..=31).contains(&day) {
         return None;
     }
-    Some(days_from_civil(year, month, day))
+    let days = days_from_civil(year, month, day);
+    // Roundtrip: `days_from_civil` normaliza las fechas imposibles
+    // (2026-02-31 → 3 de marzo) sin error; solo es válida si al
+    // volver de días a fecha civil sale la misma fecha.
+    if civil_from_days(days) != (year, month, day) {
+        return None;
+    }
+    Some(days)
 }
 
 /// Fecha de hoy (UTC) en `YYYY-MM-DD`.
@@ -156,12 +164,29 @@ pub fn today_iso() -> String {
 }
 
 /// Racha de días seguidos con al menos una fecha de finalización,
-/// contada hacia atrás desde la fecha más reciente. El orden de
+/// contada hacia atrás desde `today` (`YYYY-MM-DD`). El orden de
 /// entrada y los duplicados no afectan; un hueco rompe la racha.
-pub fn streak_days(dates: &[String]) -> u32 {
-    let mut days: Vec<i64> = dates.iter().filter_map(|d| parse_iso_date(d)).collect();
+/// Si la fecha más reciente es anterior a ayer, la racha es 0: una
+/// racha es «días seguidos hasta hoy», no hasta la última vez que
+/// se abrió la app. Si hoy aún no se entrenó pero ayer sí, la racha
+/// sigue viva. Las fechas futuras no cuentan.
+pub fn streak_days(dates: &[String], today: &str) -> u32 {
+    let Some(hoy) = parse_iso_date(today) else {
+        return 0;
+    };
+    let mut days: Vec<i64> = dates
+        .iter()
+        .filter_map(|d| parse_iso_date(d))
+        .filter(|d| *d <= hoy)
+        .collect();
     days.sort_unstable();
     days.dedup();
+    let Some(&ultima) = days.last() else {
+        return 0;
+    };
+    if ultima < hoy - 1 {
+        return 0;
+    }
     let mut streak = 0;
     let mut prev: Option<i64> = None;
     for day in days.iter().rev() {

@@ -4,6 +4,7 @@ import { getPlanDay, loadProgress, saveProgress } from '../api/tauri'
 import type { PlanDay, Progress } from '../api/tauri'
 import { completarDia, MESES } from '../plan/curriculum'
 import './PlanView.css'
+import './shared.css'
 
 // Vista del plan de 84 días (Task 10): el día actual con su lección,
 // ejercicios y puzzles, y la acción explícita de completar el día.

@@ -1,0 +1,21 @@
+/* Clases compartidas por las vistas del plan (PlanView y Dashboard):
+   antes vivían en PlanView.css, pero Dashboard también las usaba sin
+   importar ese archivo. Si una vista pasa a carga perezosa, su CSS
+   viaja con ella solo si lo importa ella misma. */
+
+.panel-plan {
+  width: min(42rem, 100%);
+  padding: 1.25rem 1.5rem;
+  border: 1px solid var(--color-borde);
+  border-radius: 0.75rem;
+  background: var(--color-panel);
+  text-align: left;
+}
+
+.titulo-seccion {
+  margin: 0 0 0.5rem;
+  font-family: var(--font-titulo);
+  font-size: 2rem;
+  line-height: 1.1;
+  text-transform: uppercase;
+}

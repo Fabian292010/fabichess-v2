@@ -8,7 +8,8 @@ use fabichess_core::db::{
     completion_dates, load_progress, migrate_copy, record_completion, save_progress,
 };
 use fabichess_core::plan::{
-    complete_day, level_for_xp, plan_day, streak_days, Progress, PLAN_DAYS, XP_PER_DAY,
+    civil_from_days, complete_day, level_for_xp, parse_iso_date, plan_day, streak_days, today_iso,
+    Progress, PLAN_DAYS, XP_PER_DAY,
 };
 
 /// IDs de puzzles semilla reales (Task 9, `src/puzzles/data.ts`): los
@@ -23,6 +24,15 @@ const SEED_IDS: [&str; 8] = [
     "final-peon",
     "mate-torre-2",
 ];
+
+/// Fecha `YYYY-MM-DD` a `dias` días de hoy (negativo = pasado).
+/// Las pruebas de racha ancladas a hoy no pueden usar fechas fijas:
+/// quedarían obsoletas al pasar los días.
+fn fecha_hace(dias: i64) -> String {
+    let hoy = parse_iso_date(&today_iso()).unwrap();
+    let (anno, mes, dia) = civil_from_days(hoy + dias);
+    format!("{anno:04}-{mes:02}-{dia:02}")
+}
 
 #[test]
 fn migracion_copia_sin_tocar_el_original() {
@@ -86,26 +96,84 @@ fn completar_dia_suma_xp_y_avanza() {
 #[test]
 fn racha_cuenta_dias_seguidos_del_calendario() {
     let fechas = |dias: &[&str]| dias.iter().map(|d| d.to_string()).collect::<Vec<_>>();
-    assert_eq!(streak_days(&fechas(&[])), 0);
-    assert_eq!(streak_days(&fechas(&["2026-12-01"])), 1);
+    // «Hoy» es la última fecha del tramo: la racha cuenta hasta hoy.
+    assert_eq!(streak_days(&fechas(&[]), "2026-12-01"), 0);
+    assert_eq!(streak_days(&fechas(&["2026-12-01"]), "2026-12-01"), 1);
     assert_eq!(
-        streak_days(&fechas(&["2026-12-01", "2026-12-02", "2026-12-03"])),
+        streak_days(
+            &fechas(&["2026-12-01", "2026-12-02", "2026-12-03"]),
+            "2026-12-03"
+        ),
         3
     );
     // Un hueco rompe la racha: solo cuenta el tramo final seguido.
-    assert_eq!(streak_days(&fechas(&["2026-12-01", "2026-12-03"])), 1);
     assert_eq!(
-        streak_days(&fechas(&["2026-12-01", "2026-12-02", "2026-12-04"])),
+        streak_days(&fechas(&["2026-12-01", "2026-12-03"]), "2026-12-03"),
+        1
+    );
+    assert_eq!(
+        streak_days(
+            &fechas(&["2026-12-01", "2026-12-02", "2026-12-04"]),
+            "2026-12-04"
+        ),
         1
     );
     // El orden de entrada y los duplicados no afectan.
     assert_eq!(
-        streak_days(&fechas(&["2026-12-03", "2026-12-01", "2026-12-02", "2026-12-02"])),
+        streak_days(
+            &fechas(&["2026-12-03", "2026-12-01", "2026-12-02", "2026-12-02"]),
+            "2026-12-03"
+        ),
         3
     );
     // Cruce de mes y de año.
-    assert_eq!(streak_days(&fechas(&["2026-11-30", "2026-12-01"])), 2);
-    assert_eq!(streak_days(&fechas(&["2026-12-31", "2027-01-01"])), 2);
+    assert_eq!(
+        streak_days(&fechas(&["2026-11-30", "2026-12-01"]), "2026-12-01"),
+        2
+    );
+    assert_eq!(
+        streak_days(&fechas(&["2026-12-31", "2027-01-01"]), "2027-01-01"),
+        2
+    );
+    // Si hoy aún no se entrenó pero ayer sí, la racha sigue viva.
+    assert_eq!(streak_days(&fechas(&["2026-12-01"]), "2026-12-02"), 1);
+    assert_eq!(
+        streak_days(
+            &fechas(&["2026-12-01", "2026-12-02", "2026-12-03"]),
+            "2026-12-04"
+        ),
+        3
+    );
+}
+
+#[test]
+fn racha_se_ancla_a_hoy_ultima_fecha_en_el_pasado() {
+    let fechas = |dias: &[&str]| dias.iter().map(|d| d.to_string()).collect::<Vec<_>>();
+    // Lunes–miércoles: 30 nov, 1 y 2 dic 2026.
+    let semana = fechas(&["2026-11-30", "2026-12-01", "2026-12-02"]);
+    // Hoy jueves: el tramo lunes–miércoles sigue vigente → racha 3.
+    assert_eq!(streak_days(&semana, "2026-12-03"), 3);
+    // Hoy viernes: el jueves no se entrenó, la racha ya se rompió → 0.
+    assert_eq!(streak_days(&semana, "2026-12-04"), 0);
+    // Hoy sábado: dos días sin entrenar → racha 0.
+    assert_eq!(streak_days(&semana, "2026-12-05"), 0);
+    // Hoy domingo: la última fecha (miércoles) quedó atrás → racha 0.
+    assert_eq!(streak_days(&semana, "2026-12-06"), 0);
+}
+
+#[test]
+fn fecha_imposible_se_rechaza() {
+    assert!(parse_iso_date("2026-02-31").is_none());
+    assert!(parse_iso_date("2026-02-30").is_none());
+    assert!(parse_iso_date("2026-04-31").is_none());
+    assert!(parse_iso_date("2026-02-29").is_none()); // 2026 no es bisiesto
+    assert!(parse_iso_date("2024-02-29").is_some()); // 2024 sí es bisiesto
+    assert!(parse_iso_date("2026-12-05").is_some());
+    // `record_completion` también rechaza la fecha imposible: no guarda nada.
+    let dir = tempfile::tempdir().unwrap();
+    let ruta = dir.path().join("app.db");
+    assert!(record_completion(&ruta, 1, "2026-02-31").is_err());
+    assert!(completion_dates(&ruta).unwrap().is_empty());
 }
 
 #[test]
@@ -131,14 +199,17 @@ fn progreso_se_guarda_y_se_carga() {
 
 #[test]
 fn racha_se_recalcula_desde_fechas_registradas() {
+    // Fechas relativas a hoy: `save_progress` ancla la racha a hoy
+    // (I-1), así que unas fechas fijas de diciembre quedarían en el
+    // pasado y darían racha 0 al pasar los días.
     let dir = tempfile::tempdir().unwrap();
     let ruta = dir.path().join("app.db");
-    record_completion(&ruta, 1, "2026-12-01").unwrap();
-    record_completion(&ruta, 2, "2026-12-02").unwrap();
-    record_completion(&ruta, 3, "2026-12-03").unwrap();
+    record_completion(&ruta, 1, &fecha_hace(-2)).unwrap();
+    record_completion(&ruta, 2, &fecha_hace(-1)).unwrap();
+    record_completion(&ruta, 3, &fecha_hace(0)).unwrap();
     assert_eq!(
         completion_dates(&ruta).unwrap(),
-        vec!["2026-12-01", "2026-12-02", "2026-12-03"]
+        vec![fecha_hace(-2), fecha_hace(-1), fecha_hace(0)]
     );
     let mut progreso = Progress::default();
     progreso.day = 4;
@@ -146,13 +217,16 @@ fn racha_se_recalcula_desde_fechas_registradas() {
     progreso.completed_days = vec![1, 2, 3];
     let guardado = save_progress(&ruta, &progreso).unwrap();
     assert_eq!(guardado.streak_days, 3);
-    // Un hueco en el calendario rompe la racha aunque los días sean seguidos.
-    record_completion(&ruta, 4, "2026-12-05").unwrap();
-    let mut progreso2 = guardado.clone();
-    progreso2.day = 5;
-    progreso2.xp = 40;
-    progreso2.completed_days = vec![1, 2, 3, 4];
-    assert_eq!(save_progress(&ruta, &progreso2).unwrap().streak_days, 1);
+    // Un hueco en el calendario rompe la racha aunque los días del
+    // plan sean seguidos: día 1 hace dos días, día 2 hoy.
+    let ruta2 = dir.path().join("app2.db");
+    record_completion(&ruta2, 1, &fecha_hace(-2)).unwrap();
+    record_completion(&ruta2, 2, &fecha_hace(0)).unwrap();
+    let mut progreso2 = Progress::default();
+    progreso2.day = 3;
+    progreso2.xp = 20;
+    progreso2.completed_days = vec![1, 2];
+    assert_eq!(save_progress(&ruta2, &progreso2).unwrap().streak_days, 1);
 }
 
 #[test]
