@@ -170,3 +170,15 @@ test('una mejor jugada en el medio juego no se marca como teoría', async ({
   ).toContainText('La mejor')
   await expect(page.getByText('Teoría')).toHaveCount(1)
 })
+
+test('Aurelio aparece junto al tablero y explica el Gambito de Dama', async ({
+  page,
+}) => {
+  await analizarPgn(page, '1. d4 d5 2. c4 c6 *')
+  await page.locator('[data-move-index="3"]').click()
+  const coach = page.getByLabel('Coach Aurelio')
+  await expect(coach).toBeVisible()
+  await expect(coach).toContainText('Gambito de Dama')
+  await expect(coach).toContainText('Eslava')
+  await expect(coach).toContainText('Tu libro sugiere: Nf3')
+})

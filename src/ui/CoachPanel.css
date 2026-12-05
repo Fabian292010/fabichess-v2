@@ -1,0 +1,51 @@
+/* Panel del coach Aurelio al lado del tablero (Task 11). Panel de
+   cristal oscuro, como el resto de la app. */
+
+.coach {
+  flex: 1 1 16rem;
+  min-width: 14rem;
+  max-width: 22rem;
+  padding: 1rem;
+  border: 1px solid var(--color-borde);
+  border-radius: 0.5rem;
+  background: var(--color-panel);
+  text-align: left;
+}
+
+.coach-titulo {
+  margin: 0 0 0.5rem;
+  font-family: var(--font-titulo);
+  font-size: 1.25rem;
+  text-transform: uppercase;
+}
+
+.coach-texto {
+  margin: 0;
+  color: var(--color-text);
+  line-height: 1.5;
+}
+
+.coach-libro {
+  margin: 0.75rem 0 0;
+  color: var(--color-primary);
+  font-weight: 700;
+}
+
+/* Fila tablero + coach: al lado en escritorio, apilado en móvil
+   (Global Constraints: en móvil, plano y apilado). La fila puede ser
+   más ancha que la sección (el tablero ya mide hasta 560 px): se
+   centra y se limita al ancho visible. */
+.coach-lado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1rem;
+  width: min(96vw, 56rem);
+}
+
+/* El bloque barra+tablero del análisis no debe ocupar toda la fila. */
+.coach-lado .analisis-tablero {
+  flex: 0 0 auto;
+  width: auto;
+}

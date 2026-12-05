@@ -15,6 +15,8 @@ pub fn run() {
             commands::import_pgn,
             commands::classify_move,
             commands::accuracy,
+            commands::narrate,
+            commands::book_move,
             commands::check_solution,
             commands::get_plan_day,
             commands::save_progress,

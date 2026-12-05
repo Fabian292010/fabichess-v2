@@ -118,6 +118,26 @@ export function accuracy(moves: AnalyzedMove[]): Promise<number> {
   return invoke<number>('accuracy', { moves })
 }
 
+// Narración de Aurelio (coach.rs, Task 11): texto por reglas en
+// español para la posición `fen`, con la evaluación `evalInfo` (vacía
+// si no hay) y el signo `sign` (null si no hay).
+export function narrate(
+  fen: string,
+  evalInfo: EvalInfo,
+  sign: Sign | null,
+): Promise<string> {
+  return invoke<string>('narrate', { fen, eval: evalInfo, sign })
+}
+
+// Jugada del libro de Aurelio (coach.rs, Task 11): la línea principal
+// (QG con blancas, Eslava con negras) o null fuera del libro.
+export function bookMove(
+  fen: string,
+  color: 'white' | 'black',
+): Promise<string | null> {
+  return invoke<string | null>('book_move', { fen, color })
+}
+
 export function checkSolution(
   puzzle: Puzzle,
   moves: string[],

@@ -21,6 +21,9 @@ use std::sync::Mutex;
 use fabichess_core::accuracy::{accuracy as core_accuracy, AnalyzedMove};
 use fabichess_core::chess::{legal_moves as core_legal_moves, valid_fen};
 use fabichess_core::classify::{classify_move as core_classify_move, Sign};
+use fabichess_core::coach::{
+    book_move as core_book_move, narrate as core_narrate, Color as CoachColor,
+};
 use fabichess_core::engine::{EngineAdapter, EngineError, EvalInfo};
 use fabichess_core::games::{
     import_pgn as core_import_pgn, make_move as core_make_move, new_game as core_new_game,
@@ -204,6 +207,32 @@ pub fn classify_move(
 #[tauri::command]
 pub fn accuracy(moves: Vec<AnalyzedMove>) -> f64 {
     core_accuracy(&moves)
+}
+
+/// Narración de Aurelio para una posición (Ruling P17, Task 11).
+///
+/// Texto por reglas en español, solo desde `fen`, `eval` y `sign`
+/// (ver `coach.rs`): sin evaluación no se afirma ninguna ventaja.
+/// Función pura: solo delega.
+#[tauri::command]
+pub fn narrate(fen: String, eval: EvalInfo, sign: Option<Sign>) -> String {
+    core_narrate(&fen, &eval, sign)
+}
+
+/// Jugada del libro de Aurelio para `fen` (Ruling P17, Task 11).
+///
+/// `color` es `"white"` o `"black"`; cualquier otro valor devuelve
+/// `None`. Fuera de la línea principal (QG blancas, Eslava negras)
+/// devuelve `None`: nunca se inventa una jugada. Función pura: solo
+/// delega.
+#[tauri::command]
+pub fn book_move(fen: String, color: String) -> Option<String> {
+    let color = match color.as_str() {
+        "white" => CoachColor::White,
+        "black" => CoachColor::Black,
+        _ => return None,
+    };
+    core_book_move(&fen, color)
 }
 
 /// Veredicto de las jugadas del usuario (`moves`, en orden) contra la

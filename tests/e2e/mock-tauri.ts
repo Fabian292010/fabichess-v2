@@ -27,6 +27,11 @@
 // lección) y `save_progress`/`load_progress` guardan el progreso en
 // memoria (ver el comentario junto a `__getPlanDay`).
 //
+// `narrate` y `book_move` replican en JS las reglas de `coach.rs`
+// (misma detección de la estructura del Gambito de Dama y misma línea
+// del libro QG/Eslava, indexada por colocación + turno). La conversión
+// UCI→SAN de la mejor jugada no se replica: el mock no la nombra.
+//
 // Ganchos de solo-test (`window.__MOCK_*`, leídos en cada `invoke`):
 // `__MOCK_ANALYZE_DELAY_MS` retrasa `analyze_position`,
 // `__MOCK_NEWGAME_DELAY_MS` retrasa `new_game`,
@@ -47,7 +52,43 @@ const chessJsSrc = readFileSync(
   'utf8',
 ).replace(/\/\/# sourceMappingURL=.*$/, '')
 
+
 export const mockTauriInit =
+  'const __BOOK = {\n' +
+  "  'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w': 'd4',\n" +
+  "  'rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b': 'd5',\n" +
+  "  'rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w': 'c4',\n" +
+  "  'rnbqkbnr/ppp1pppp/8/3p4/2PP4/8/PP2PPPP/RNBQKBNR b': 'c6',\n" +
+  "  'rnbqkbnr/pp2pppp/2p5/3p4/2PP4/8/PP2PPPP/RNBQKBNR w': 'Nf3',\n" +
+  "  'rnbqkbnr/pp2pppp/2p5/3p4/2PP4/5N2/PP2PPPP/RNBQKB1R b': 'Nf6',\n" +
+  "  'rnbqkbnr/ppp2ppp/4p3/3p4/2PP4/8/PP2PPPP/RNBQKBNR w': 'Nc3',\n" +
+  '};\n' +
+  'const __narrate = (fen, evalInfo, sign) => {\n' +
+  '  const parts = [];\n' +
+  '  const SIGNOS = { brilliant: "¡Brillante! La mejor jugada y un sacrificio que funciona.", best: "Es la mejor jugada según Stockfish.", excellent: "Excelente: casi la mejor jugada.", good: "Buena jugada: mantiene la posición.", book: "Jugada de libro: sigue la teoría de tu apertura.", forced: "Era la única jugada razonable en una posición forzada.", inaccuracy: "Imprecisión: cede un poco de ventaja.", mistake: "Error: cede ventaja.", blunder: "Error grave: pierde material o la partida.", "missed-win": "Se escapó la victoria: había una jugada ganadora." };\n' +
+  '  if (sign && SIGNOS[sign]) parts.push(SIGNOS[sign]);\n' +
+  '  if (evalInfo) {\n' +
+  '    if (evalInfo.mateIn != null) parts.push(evalInfo.mateIn > 0 ? "Stockfish ve mate en " + evalInfo.mateIn + " para el bando que mueve." : "El bando que mueve recibe mate en " + (-evalInfo.mateIn) + ".");\n' +
+  '    else if (evalInfo.scoreCp != null) { const p = (Math.abs(evalInfo.scoreCp) / 100).toFixed(1); parts.push(evalInfo.scoreCp >= 0 ? "Stockfish evalúa la posición en +" + p + " peones a favor del bando que mueve." : "Stockfish evalúa la posición en " + p + " peones en contra del bando que mueve."); }\n' +
+  '  }\n' +
+  '  const coloc = (fen.split(" ")[0] || "");\n' +
+  '  const sq = (file, rank) => {\n' +
+  '    const row = (coloc.split("/")[8 - rank] || "");\n' +
+  '    let i = 0;\n' +
+  '    for (const ch of row) { if (/[1-8]/.test(ch)) i += Number(ch); else { if (i === file) return ch; i++; } }\n' +
+  '    return null;\n' +
+  '  };\n' +
+  '  if (coloc === "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR") parts.push("Desde la posición inicial, tu libro abre con 1. d4: ocupas el centro y preparas el Gambito de Dama.");\n' +
+  '  else if (sq(3, 4) === "P" && sq(2, 4) === "P") {\n' +
+  '    if (sq(3, 5) === "p" && sq(2, 6) === "p") parts.push("Gambito de Dama, variante Eslava: las negras apoyan d5 con c6, así que no pueden tomar en c4 sin perder tiempo. Sigue desarrollando: Cf3 y Cc3, y luego ataca al rey en el medio juego.");\n' +
+  '    else if (sq(3, 5) === "p") parts.push("Gambito de Dama: ofreces el peón de c4 para desviar el peón de d5 y quedarte con el centro. La idea es desarrollar las piezas y atacar al rey en el medio juego, como a ti te gusta.");\n' +
+  '    else parts.push("Tienes la estructura de tu Gambito de Dama con los peones en c4 y d4. Las negras no jugaron d5, así que la idea cambia: mantén el centro, desarrolla las piezas y ataca al rey en el medio juego.");\n' +
+  '  }\n' +
+  '  else if (sq(3, 4) === "P") parts.push("Juego con 1. d4: ya tienes el centro. La idea de tu libro es seguir con c4, el Gambito de Dama.");\n' +
+  '  else if (coloc.split("").filter((c) => c === "q" || c === "Q").length === 0) parts.push("Es un final: activa el rey y avanza los peones pasados; en el final el rey es una pieza más.");\n' +
+  '  else parts.push("Busca jugadas que mejoren tus piezas y controlen el centro.");\n' +
+  '  return parts.join(" ");\n' +
+  '};\n' +
   'const module = { exports: {} };\n' +
   'const exports = module.exports;\n' +
   chessJsSrc +
@@ -175,6 +216,15 @@ export const mockTauriInit =
   '      if (window.__MOCK_CLASSIFY_SIGN) return window.__MOCK_CLASSIFY_SIGN;\n' +
   '      return __classifyMove(args.evalBeforeCp, args.evalAfterCp, args.played, args.best, args.isSacrifice);\n' +
   '    }\n' +
+  "    if (cmd === 'narrate') {\n" +
+  "      return __narrate(args.fen, args.eval, args.sign);\n" +
+  "    }\n" +
+  "    if (cmd === 'book_move') {\n" +
+  "      const turno = args.fen.split(' ')[1];\n" +
+  "      if ((turno === 'w') !== (args.color === 'white')) return null;\n" +
+  "      const clave = args.fen.split(' ').slice(0, 2).join(' ');\n" +
+  "      return __BOOK[clave] ?? null;\n" +
+  "    }\n" +
   "    if (cmd === 'check_solution') {\n" +
   '      return __checkSolution(args.puzzle, args.moves);\n' +
   '    }\n' +

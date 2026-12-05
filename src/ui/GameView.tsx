@@ -25,6 +25,7 @@ import { Chess } from 'chess.js'
 import type { Key } from 'chessground/types'
 import Board2D from './Board2D'
 import type { BoardOrientation } from './Board2D'
+import CoachPanel from './CoachPanel'
 import { analyzePosition, legalMoves, makeMove, newGame } from '../api/tauri'
 import type { MoveResult } from '../api/tauri'
 import './GameView.css'
@@ -336,30 +337,33 @@ export default function GameView({ vista, onVolver }: GameViewProps): JSX.Elemen
         </span>
       </div>
 
-      {vista === '3d' ? (
-        <Suspense
-          fallback={
-            <p className="aviso-webgl" role="status">
-              Cargando tablero 3D…
-            </p>
-          }
-        >
-          <Board3D
+      <div className="coach-lado">
+        {vista === '3d' ? (
+          <Suspense
+            fallback={
+              <p className="aviso-webgl" role="status">
+                Cargando tablero 3D…
+              </p>
+            }
+          >
+            <Board3D
+              fen={fen}
+              onMove={(san) => void handleMove(san)}
+              orientation={colorUsuario}
+              gameId={gameId}
+            />
+          </Suspense>
+        ) : (
+          <Board2D
             fen={fen}
             onMove={(san) => void handleMove(san)}
             orientation={colorUsuario}
             gameId={gameId}
+            lastMove={lastMove}
           />
-        </Suspense>
-      ) : (
-        <Board2D
-          fen={fen}
-          onMove={(san) => void handleMove(san)}
-          orientation={colorUsuario}
-          gameId={gameId}
-          lastMove={lastMove}
-        />
-      )}
+        )}
+        <CoachPanel fen={fen} />
+      </div>
 
       {pensando ? (
         <p className="partida-pensando" role="status">

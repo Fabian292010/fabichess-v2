@@ -152,3 +152,12 @@ test('nueva partida fallida: el tablero queda bloqueado y Reintentar crea la ses
     .dragTo(page.locator('[data-square="e4"]'), { force: true })
   await expect(page.locator('[data-move-list]')).toContainText('1. e4')
 })
+
+test('Aurelio aparece junto al tablero en la partida', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Jugar contra Stockfish' }).click()
+  const coach = page.getByLabel('Coach Aurelio')
+  await expect(coach).toBeVisible()
+  await expect(coach).toContainText('Gambito de Dama')
+  await expect(coach).toContainText('Tu libro sugiere: d4')
+})

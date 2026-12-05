@@ -48,6 +48,7 @@ import type { JSX } from 'react'
 import { Chess } from 'chess.js'
 import type { Key } from 'chessground/types'
 import Board2D from './Board2D'
+import CoachPanel from './CoachPanel'
 import {
   accuracy,
   analyzePosition,
@@ -497,23 +498,30 @@ export default function AnalysisPanel({
               {resultadoTexto}
             </p>
           ) : null}
-          <div className="analisis-tablero">
-            <div
-              className="analisis-barra"
-              role="img"
-              aria-label={`Evaluación: ${barra.texto} para las blancas`}
-            >
+          <div className="coach-lado">
+            <div className="analisis-tablero">
               <div
-                className="analisis-barra-blanca"
-                style={{ height: `${barra.pctBlancas}%` }}
+                className="analisis-barra"
+                role="img"
+                aria-label={`Evaluación: ${barra.texto} para las blancas`}
+              >
+                <div
+                  className="analisis-barra-blanca"
+                  style={{ height: `${barra.pctBlancas}%` }}
+                />
+                <span className="analisis-barra-texto">{barra.texto}</span>
+              </div>
+              <Board2D
+                fen={fenMostrado}
+                onMove={() => {}}
+                orientation="white"
+                arrows={flechas}
               />
-              <span className="analisis-barra-texto">{barra.texto}</span>
             </div>
-            <Board2D
+            <CoachPanel
               fen={fenMostrado}
-              onMove={() => {}}
-              orientation="white"
-              arrows={flechas}
+              eval={evals[posMostrada] ?? undefined}
+              sign={seleccion?.sign}
             />
           </div>
 

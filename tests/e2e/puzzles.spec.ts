@@ -142,3 +142,11 @@ test('convertir un error del análisis en puzzle navega a /puzzles con ese puzzl
   await expect(page.getByText('De tu partida', { exact: true })).toBeVisible()
   await expect(page.locator('[data-board-locked]')).toHaveCount(0)
 })
+
+test('Aurelio aparece junto al tablero en los puzzles', async ({ page }) => {
+  await page.goto('/puzzles')
+  await expect(page.locator('[data-board-locked]')).toHaveCount(0)
+  const coach = page.getByLabel('Coach Aurelio')
+  await expect(coach).toBeVisible()
+  await expect(coach).toContainText('Es un final')
+})

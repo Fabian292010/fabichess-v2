@@ -38,6 +38,7 @@ import type { JSX } from 'react'
 import { Chess } from 'chess.js'
 import Board2D from './Board2D'
 import type { BoardOrientation } from './Board2D'
+import CoachPanel from './CoachPanel'
 import { checkSolution, legalMoves, newGame } from '../api/tauri'
 import type { Puzzle } from '../api/tauri'
 import { SEED_PUZZLES } from '../puzzles/data'
@@ -379,12 +380,15 @@ export default function PuzzlePlayer({
         </p>
       ) : null}
 
-      <Board2D
-        fen={fen}
-        onMove={alMover}
-        orientation={orientacion}
-        gameId={tableroActivo ? gameId : undefined}
-      />
+      <div className="coach-lado">
+        <Board2D
+          fen={fen}
+          onMove={alMover}
+          orientation={orientacion}
+          gameId={tableroActivo ? gameId : undefined}
+        />
+        <CoachPanel fen={fen} />
+      </div>
 
       {mensaje ? (
         <p className="puzzles-mensaje" role="status">
