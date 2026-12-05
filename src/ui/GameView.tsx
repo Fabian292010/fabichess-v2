@@ -102,6 +102,11 @@ export default function GameView({ vista, onVolver }: GameViewProps): JSX.Elemen
   const nivelRef = useRef(nivel)
   const sanPendienteRef = useRef<string | null>(null)
   const motorInicialRef = useRef<string | null>(null)
+  // Fin de partida por rendición: un ref (no estado) para que una
+  // jugada del motor en vuelo lo consulte antes de aplicarse — el
+  // estado `resultado` no llega a la clausura en vuelo. Se pone en
+  // `rendirse` y se limpia en `empezarPartida`.
+  const finPartidaRef = useRef(false)
 
   useEffect(() => {
     fenRef.current = fen
@@ -139,7 +144,7 @@ export default function GameView({ vista, onVolver }: GameViewProps): JSX.Elemen
       setPasoFallido(null)
       try {
         const info = await analyzePosition(fenActual, depth, 1)
-        if (gameIdRef.current !== id) return
+        if (gameIdRef.current !== id || finPartidaRef.current) return
         const partida = new Chess(fenActual)
         const jugada = partida
           .moves({ verbose: true })
@@ -150,15 +155,15 @@ export default function GameView({ vista, onVolver }: GameViewProps): JSX.Elemen
           throw new Error('la jugada del motor no está en la lista legal')
         }
         const legales = await legalMoves(id, fenActual)
-        if (gameIdRef.current !== id) return
+        if (gameIdRef.current !== id || finPartidaRef.current) return
         if (!legales.includes(jugada.san)) {
           throw new Error('la jugada del motor no está en la lista legal')
         }
         const res = await makeMove(id, jugada.san)
-        if (gameIdRef.current !== id) return
+        if (gameIdRef.current !== id || finPartidaRef.current) return
         registrarJugada(fenActual, res)
       } catch {
-        if (gameIdRef.current !== id) return
+        if (gameIdRef.current !== id || finPartidaRef.current) return
         setError('Stockfish no pudo mover. Puedes reintentarlo.')
         setPasoFallido('motor')
       } finally {
@@ -173,6 +178,14 @@ export default function GameView({ vista, onVolver }: GameViewProps): JSX.Elemen
   const empezarPartida = useCallback((color: BoardOrientation): void => {
     motorInicialRef.current = null
     sanPendienteRef.current = null
+    finPartidaRef.current = false
+    // Invalidar la sesión vieja ANTES de crear la nueva: mientras
+    // `newGame()` está en vuelo (o si rechaza) no hay sesión válida y
+    // `handleMove` ya retorna sin `gameId`, así que el tablero no acepta
+    // jugadas contra la partida abandonada. El ref se limpia a mano
+    // porque el efecto que lo sincroniza corre tras el render.
+    setGameId(undefined)
+    gameIdRef.current = undefined
     setColorUsuario(color)
     setFen(FEN_INICIAL)
     setHistorial([])
@@ -263,6 +276,7 @@ export default function GameView({ vista, onVolver }: GameViewProps): JSX.Elemen
 
   const rendirse = useCallback((): void => {
     if (resultado) return
+    finPartidaRef.current = true
     setResultado(
       colorUsuario === 'white'
         ? 'Te rendiste — gana Stockfish (0-1)'
@@ -383,7 +397,11 @@ export default function GameView({ vista, onVolver }: GameViewProps): JSX.Elemen
         <button type="button" onClick={() => empezarPartida(colorUsuario)}>
           Nueva partida
         </button>
-        <button type="button" onClick={rendirse} disabled={!!resultado}>
+        <button
+          type="button"
+          onClick={rendirse}
+          disabled={!!resultado || pensando}
+        >
           Rendirse
         </button>
         <button

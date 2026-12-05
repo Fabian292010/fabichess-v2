@@ -13,6 +13,12 @@
 // `analyze_position` es honesto: no inventa evaluación (`scoreCp` y
 // `mateIn` son null) y devuelve como mejor jugada la primera jugada
 // legal de chess.js para el FEN dado.
+//
+// Ganchos de solo-test (`window.__MOCK_*`, leídos en cada `invoke`):
+// `__MOCK_ANALYZE_DELAY_MS` retrasa `analyze_position`,
+// `__MOCK_NEWGAME_DELAY_MS` retrasa `new_game` y
+// `__MOCK_NEWGAME_FAIL_ONCE` hace fallar una sola vez `new_game`.
+// Solo los activan los specs; sin ellos el mock se comporta igual.
 import type { Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -34,6 +40,13 @@ export const mockTauriInit =
   'window.__TAURI_INTERNALS__ = {\n' +
   '  invoke: async (cmd, args) => {\n' +
   "    if (cmd === 'new_game') {\n" +
+"      if (window.__MOCK_NEWGAME_FAIL_ONCE) {\n" +
+"        window.__MOCK_NEWGAME_FAIL_ONCE = false;\n" +
+"        throw new Error('fallo simulado al crear la partida');\n" +
+"      }\n" +
+"      if (window.__MOCK_NEWGAME_DELAY_MS) {\n" +
+"        await new Promise((r) => setTimeout(r, window.__MOCK_NEWGAME_DELAY_MS));\n" +
+"      }\n" +
   "      const id = 'game-' + __nextId++;\n" +
   '      __sessions.set(id, new __Chess());\n' +
   '      return id;\n' +
@@ -42,6 +55,9 @@ export const mockTauriInit =
   '      return new __Chess(args.fen).moves();\n' +
   '    }\n' +
   "    if (cmd === 'analyze_position') {\n" +
+"      if (window.__MOCK_ANALYZE_DELAY_MS) {\n" +
+"        await new Promise((r) => setTimeout(r, window.__MOCK_ANALYZE_DELAY_MS));\n" +
+"      }\n" +
   '      const game = new __Chess(args.fen);\n' +
   '      const moves = game.moves({ verbose: true });\n' +
   "      if (moves.length === 0) throw new Error('sin jugadas legales');\n" +
