@@ -22,6 +22,11 @@
 
 ## Driving it with Playwright + tauri-driver
 
+**Camino A (binario):** pulsar el botón **«Puzzles»** de la
+navegación (`nav[aria-label="Secciones"]`); el `page.goto('/puzzles')`
+de abajo solo vale para el camino B (vista previa web). Ver Drive en
+`../SKILL.md` para las equivalencias WebdriverIO.
+
 ```ts
 await page.goto('/puzzles')
 await expect(page.locator('[data-board-locked]')).toHaveCount(0)
@@ -33,9 +38,15 @@ await page.locator('[data-square="f5"]')
 await expect(page.getByText('¡Puzzle resuelto!')).toBeVisible()
 ```
 
-Jugada incorrecta (vuelve a su casilla):
+Jugada incorrecta (vuelve a su casilla). La posición anterior es
+`horquilla` (rey en g1 y caballo en f5, **sin torre**), así que antes
+hay que cambiar de puzzle: volver al primer puzzle, `mate-trasera`,
+cuya torre blanca está en a1 (FEN `6k1/5ppp/8/8/8/8/8/R5K1`,
+`src/puzzles/data.ts:23`):
 
 ```ts
+await page.locator('[data-puzzle-id="mate-trasera"]').click()
+await expect(page.locator('[data-board-locked]')).toHaveCount(0)
 await page.locator('[data-square="a1"]')
   .dragTo(page.locator('[data-square="a2"]'), { force: true })
 await expect(page.getByText('no es la jugada del puzzle')).toBeVisible()

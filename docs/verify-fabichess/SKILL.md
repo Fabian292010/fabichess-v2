@@ -92,13 +92,113 @@ previa web es solo superficie de reserva (ver Drive).
 ```bash
 export PATH="$HOME/.cargo/bin:$PATH"
 # 1. Compilar (una vez; con el env del prefijo solo si hace falta en esta VM)
-cargo tauri build   # binario en src-tauri/target/release/fabichess
-# 2. Servidor WebDriver de Tauri (puerto 4444 por defecto)
+cargo tauri build   # binario en target/release/fabichess
+# 2. Servidor WebDriver de Tauri (puerto 4444 por defecto).
+#    tauri-driver 3.0.0-alpha.1 en ~/.cargo/bin (verificado: `tauri-driver
+#    --help` responde; opciones: --port, --native-port, --native-host,
+#    --native-driver). Necesita el driver nativo de la plataforma en el
+#    PATH: WebKitWebDriver en Linux (paquete webkit2gtk-driver).
 tauri-driver &
-# 3. Arrancar la app bajo el driver (el driver la lanza y la maneja)
-#    con WebKitWebDriver disponible en el PATH (Linux) o el driver
-#    nativo de la plataforma. Guardar los PIDs de AMBOS procesos.
+echo $! > /tmp/tauri-driver.pid   # PID_TAUDRI_DRIVER para el Cleanup
+# 3. Crear la sesión WebDriver desde un cliente (el driver por sí solo
+#    no lanza la app ni expone su PID: la sesión la crea el cliente).
+#    Cliente elegido: WebdriverIO (Node), el de la documentación oficial
+#    de Tauri 2 (v2.tauri.app/develop/tests/webdriver/example/webdriverio).
+#    NO es una dependencia del repo: se instala en una carpeta aparte,
+#    fuera del código de la app (ver receta abajo).
 ```
+
+**Receta del cliente WebDriver (WebdriverIO, Node 24).** En una
+carpeta aparte (p. ej. `~/fabichess-wdio/`, fuera del repo):
+
+```bash
+npm init -y
+npm install --save-dev @wdio/cli   # verificado instalable: webdriverio 10.2.0 en npm
+npx wdio config   # interactivo: runner local, Mocha, Spec Reporter
+```
+
+`wdio.conf.mjs` (adaptado de la documentación oficial de Tauri 2;
+la clave de la capability es `application`, no `binary`):
+
+```js
+import os from 'node:os'
+import path from 'node:path'
+import { spawn } from 'node:child_process'
+
+// Ruta del repo (ajustar si cambia); el binario es target/release/fabichess.
+const REPO = '/home/hatch/workspace/fabichess-v2'
+
+let tauriDriver
+
+export const config = {
+  host: '127.0.0.1',
+  port: 4444,
+  specs: ['./specs/**/*.js'],
+  maxInstances: 1,
+  capabilities: [
+    {
+      maxInstances: 1,
+      // La sesión abre la app en su ruta inicial `/` (tablero libre).
+      'tauri:options': {
+        application: path.join(REPO, 'target', 'release', 'fabichess'),
+      },
+    },
+  ],
+  framework: 'mocha',
+  reporters: ['spec'],
+  mochaOpts: { ui: 'bdd', timeout: 60000 },
+  // tauri-driver debe estar corriendo antes de crear la sesión.
+  beforeSession: () => {
+    tauriDriver = spawn(
+      path.resolve(os.homedir(), '.cargo', 'bin', 'tauri-driver'),
+      [],
+      { stdio: [null, process.stdout, process.stderr] },
+    )
+  },
+  afterSession: () => {
+    tauriDriver?.kill()
+  },
+}
+```
+
+Ejecutar con `npx wdio run wdio.conf.mjs`. La sesión la crea
+WebdriverIO al arrancar el primer spec: `tauri-driver` lanza el
+binario y lo conecta a WebKitWebDriver. **La sesión se crea UNA vez**
+y todos los journeys de `features/` comparten esa misma sesión y los
+mismos selectores (ver Drive).
+
+**PID de la app (para el Cleanup).** La sesión WebDriver no devuelve
+el PID de la app; se obtiene con `pgrep` una vez creada la sesión:
+
+```bash
+pgrep -f 'target/release/fabichess' > /tmp/fabichess-app.pid   # PID_APP
+# Antes de crear la sesión debe devolver vacío (ninguna instancia en
+# marcha); después, exactamente un PID. Si hay más de uno, hay otra
+# instancia abierta: cerrarla antes de seguir.
+```
+
+Si `browser.deleteSession()` (o el fin de la corrida wdio) no cierra
+la app, matarla por ese PID en el Cleanup. `tauri-driver` se mata por
+el PID guardado en `/tmp/tauri-driver.pid` (o por el proceso hijo de
+`wdio.conf.mjs`, que ya lo mata en `afterSession`).
+
+**Navegación dentro de la app bajo el driver.** La sesión abre la app
+en `/`; NO se usa `browser.url()` ni `page.goto()`: la webview es
+`tauri://localhost` y la app solo lee `window.location.pathname` al
+cargar (`src/App.tsx:41-45`); dentro, la navegación es por clic en los
+botones de `nav[aria-label="Secciones"]` (`src/App.tsx:212-247`):
+**Tablero**, **Análisis**, **Puzzles**, **Plan**, **Panel**,
+**Ajustes**. Cada journey indica su botón (ver Drive).
+
+> **Estado de esta receta (honestidad):** verificada contra la
+> documentación oficial de Tauri 2 y el binario instalado
+> (`tauri-driver --help` responde, `target/release/fabichess` es un
+> ELF 64-bit de 14 MB, WebdriverIO 10.2.0 está en npm), **pendiente de
+> primera ejecución en máquina con display**: en esta VM no hay
+> display ni WebKitWebDriver (el driver aborta con `can not find
+> binary WebKitWebDriver in the PATH`), así que la sesión no se pudo
+> crear aquí. La primera corrida en máquina con display debe confirmar
+> que la sesión abre la ventana y que `pgrep` devuelve el PID.
 
 Listo significa: la ventana `FabiChess v2` (1280×800, título en
 `tauri.conf.json`) está visible y el tablero de `/` responde. Un
@@ -111,9 +211,13 @@ directorio de datos si existe, para partir de cero:
 mv ~/.local/share/com.fabichess.app ~/.local/share/com.fabichess.app.bak  # Linux
 ```
 
-La app crea `app.db` sola al arrancar (migración en `db.rs`); sin
-DB previa, el plan muestra 0 días y el panel «1 de 84 días» sin
-completar. Restaurar el `.bak` en Cleanup si se apartó el real.
+La app crea `app.db` sola al arrancar (migración en `db.rs`); sin DB
+previa, el plan muestra «Día 1 de 84 · 0 días completados»
+(`src/ui/PlanView.tsx:90`) y el panel muestra «Sin datos todavía:
+completa tu primer día del plan…» sin renderizar `.panel-datos`
+(`src/ui/Dashboard.tsx:60-66`). «1 de 84 días» solo aparece DESPUÉS
+de completar un día (`Dashboard.tsx:84`). Restaurar el `.bak` en
+Cleanup si se apartó el real.
 
 ### B. Vista previa web (reserva, sin runtime Tauri)
 
@@ -169,7 +273,7 @@ Selectores reales (verificados por grep/lectura en `src/` y
 | `[data-board-locked]` | tablero bloqueado (puzzle) | `src/ui/PuzzlePlayer.tsx:386` |
 | `[data-clock]` | reloj del puzzle | `src/ui/PuzzlePlayer.tsx:382` |
 | `[data-puzzle-id="horquilla"]` | puzzle por id | `src/ui/PuzzlePlayer.tsx:466` |
-| `[data-premove-select]`, `[data-premove]` | premove en puzzles | `tests/e2e/puzzles.spec.ts` |
+| `[data-premove-select]`, `[data-premove]` | premove en puzzles | `src/ui/PuzzlePlayer.tsx:420,439` |
 
 Botones y etiquetas por rol (nombres exactos en español, verificados
 en `src/ui/` y `tests/e2e/`):
@@ -186,7 +290,9 @@ en `src/ui/` y `tests/e2e/`):
   `sac-f7`, `horquilla`, `clavada`, `final-peon`, `mate-torre-2`.
 - Plan: `getByRole('heading', { name: 'Plan de 84 días' })`, botón
   `Completar día`, texto `Día N completado. ¡Sigue así!`; panel:
-  heading `Panel`, `.panel-datos` con `1 de 84 días`.
+  heading `Panel`; con datos vacíos el panel muestra «Sin datos
+  todavía…» (sin `.panel-datos`); tras completar un día,
+  `.panel-datos` muestra `1 de 84 días` (`Dashboard.tsx:84`).
 
 **Cómo se mueve una pieza (patrón real de `tests/e2e/play.spec.ts`):**
 la cuadrícula `[data-square]` es un gancho de testeo con
@@ -205,6 +311,41 @@ await expect(page.locator('[data-move-list]')).toContainText('1. d4')
 `[data-board="2d"]` o `[data-board="3d"]` cuando ambos puedan estar
 presentes. `[data-move-list]` existe en dos vistas (`GameView` y
 `AnalysisPanel`); cualificar por la ruta visitada.
+
+### Camino A (binario): una sesión, navegación por clic
+
+Los snippets de `features/` están escritos en sintaxis Playwright
+porque esa es la forma en que se probaron en la vista previa web
+(camino B). En el binario (camino A) valen con estas adaptaciones:
+
+- **La sesión se crea UNA vez** (Launch A, `wdio.conf.mjs`) y todos
+  los journeys comparten esa sesión y los mismos selectores de arriba.
+  No se crea una sesión por feature ni se relanza la app entre
+  journeys.
+- **`page.goto('/ruta')` solo vale para el camino B.** En el binario
+  la sesión ya abre la app en `/` y se navega por clic en los botones
+  de `nav[aria-label="Secciones"]` (`src/App.tsx:212-247`): **Tablero**
+  (`/`), **Análisis** (`/analisis`), **Puzzles** (`/puzzles`),
+  **Plan** (`/plan`), **Panel** (`/panel`), **Ajustes** (`/ajustes`).
+  Cada feature indica su botón al inicio de su sección de manejo.
+- **Equivalencias WebdriverIO** (misma semántica, API del cliente;
+  no ejecutadas en esta VM, ver Launch A):
+
+  | Playwright (camino B) | WebdriverIO (camino A) |
+  |---|---|
+  | `page.goto('/ruta')` | clic en el botón de navegación (`$('button=Panel')`, etc.) |
+  | `page.locator('sel')` | `$('sel')` |
+  | `page.getByRole('button', { name: 'X' })` | `$('button=X')` |
+  | `page.getByLabel('X')` | `$('label=X')` o el selector por `for`/`id` |
+  | `page.getByText('X')` | `$('*=X')` |
+  | `locator.dragTo(otro, { force: true })` | `$('orig').dragAndDrop($('dest'))` |
+  | `expect(loc).toContainText('X')` | `await expect($('sel')).toHaveText(expect.stringContaining('X'))` |
+  | `expect(loc).toHaveCount(0)` | `await expect($('sel')).not.toExist()` |
+
+  El arrastre en WebdriverIO usa acciones WebDriver a coordenadas
+  (sin el chequeo de actionability de Playwright), por eso no lleva
+  `force: true`; si un arrastre no llega, verificarlo con la captura
+  de evidencia antes de tocar el journey.
 
 El mapa de features con los journeys completos está en
 `features/README.md`.
@@ -237,10 +378,13 @@ debilita el journey para que pase.
 
 Matar **solo lo que esta corrida arrancó**, por PID guardado, nunca
 por nombre de proceso (`pkill fabichess` mataría la sesión del
-usuario):
+usuario). Los PIDs se guardaron en Launch A
+(`/tmp/fabichess-app.pid` vía `pgrep`, `/tmp/tauri-driver.pid` vía
+`$!`); `wdio.conf.mjs` ya mata `tauri-driver` en `afterSession`, así
+que este paso es el respaldo manual:
 
 ```bash
-kill <PID_APP> <PID_TAUDRI_DRIVER> <PID_PREVIEW> 2>/dev/null
+kill $(cat /tmp/fabichess-app.pid 2>/dev/null) $(cat /tmp/tauri-driver.pid 2>/dev/null) <PID_PREVIEW> 2>/dev/null
 # restaurar los datos apartados, si se apartaron:
 mv ~/.local/share/com.fabichess.app.bak ~/.local/share/com.fabichess.app
 git checkout -- src-tauri/Cargo.toml   # si un build local lo reescribió

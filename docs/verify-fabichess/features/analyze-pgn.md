@@ -21,6 +21,11 @@
 
 ## Driving it with Playwright + tauri-driver
 
+**Camino A (binario):** pulsar el botón **«Análisis»** de la
+navegación (`nav[aria-label="Secciones"]`); el `page.goto('/analisis')`
+de abajo solo vale para el camino B (vista previa web). Ver Drive en
+`../SKILL.md` para las equivalencias WebdriverIO.
+
 ```ts
 await page.goto('/analisis')
 await page.getByLabel('Pegar PGN').fill('1. d4 d5 2. c4 e6 *')

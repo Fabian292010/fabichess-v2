@@ -19,6 +19,12 @@
 
 ## Driving it with Playwright + tauri-driver
 
+**Camino A (binario):** pulsar el botón **«Plan»** de la navegación
+(`nav[aria-label="Secciones"]`); el `page.goto('/plan')` de abajo solo
+vale para el camino B (vista previa web). El paso a `/panel` ya es por
+clic en el botón **«Panel»** en ambos caminos. Ver Drive en
+`../SKILL.md` para las equivalencias WebdriverIO.
+
 ```ts
 await page.goto('/plan')
 await expect(page.getByRole('heading', { name: 'Plan de 84 días' })).toBeVisible()

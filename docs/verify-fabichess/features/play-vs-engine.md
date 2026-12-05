@@ -23,6 +23,10 @@
 
 ## Driving it with Playwright + tauri-driver
 
+**Camino A (binario):** la sesión de Launch A ya abre la app en `/`;
+el `page.goto('/')` de abajo solo vale para el camino B (vista previa
+web). Ver Drive en `../SKILL.md` para las equivalencias WebdriverIO.
+
 ```ts
 await page.goto('/')
 await page.getByRole('button', { name: 'Jugar contra Stockfish' }).click()
