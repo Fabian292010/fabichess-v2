@@ -39,6 +39,34 @@ const COLOR_CLARO = 0xf0d9b5
 const COLOR_OSCURO = 0xb58863
 const COLOR_SELECCION = 0xff7a00
 
+// Color de una casilla por sus índices (file 0 = a … 7 = h,
+// rank 0 = fila 1 … 7 = fila 8): en un tablero real a1 es oscura
+// y h1 es clara.
+export function esCasillaClara(file: number, rank: number): boolean {
+  return (file + rank) % 2 !== 0
+}
+
+// Libera la geometría y el material (o materiales) de un objeto y de
+// todos sus descendientes. Las texturas compartidas no se tocan:
+// `material.dispose()` no libera texturas, así que las 12 texturas
+// Neo, que se reutilizan entre piezas, siguen vivas.
+export function disponerObjeto(objeto: THREE.Object3D): void {
+  objeto.traverse((hijo: THREE.Object3D) => {
+    const malla = hijo as THREE.Mesh<
+      THREE.BufferGeometry,
+      THREE.Material | THREE.Material[]
+    >
+    if (!malla.isMesh) return
+    malla.geometry.dispose()
+    const material = malla.material
+    if (Array.isArray(material)) {
+      material.forEach((m) => m.dispose())
+    } else {
+      material.dispose()
+    }
+  })
+}
+
 // Centro de una casilla en el mundo: tablero de 8x8 centrado en el
 // origen, casilla de lado 1; la fila 1 queda del lado de la cámara
 // (blancas abajo, z positiva).
@@ -261,7 +289,7 @@ export default function Board3D({
     // Casillas.
     for (let file = 0; file < 8; file++) {
       for (let rank = 0; rank < 8; rank++) {
-        const claro = (file + rank) % 2 === 0
+        const claro = esCasillaClara(file, rank)
         const casilla = new THREE.Mesh(
           new THREE.BoxGeometry(1, 0.24, 1),
           new THREE.MeshStandardMaterial({
@@ -375,20 +403,7 @@ export default function Board3D({
       lienzo.removeEventListener('pointerdown', alPulsar)
       lienzo.removeEventListener('pointerup', alSoltar)
       controles.dispose()
-      escena.traverse((objeto: THREE.Object3D) => {
-        const malla = objeto as THREE.Mesh<
-          THREE.BufferGeometry,
-          THREE.Material | THREE.Material[]
-        >
-        if (!malla.isMesh) return
-        malla.geometry.dispose()
-        const material = malla.material
-        if (Array.isArray(material)) {
-          material.forEach((m) => m.dispose())
-        } else {
-          material.dispose()
-        }
-      })
+      disponerObjeto(escena)
       renderer.dispose()
       escenaRef.current = null
     }
@@ -455,6 +470,7 @@ export default function Board3D({
     while (grupo.children.length > 0) {
       const hijo = grupo.children[0]
       grupo.remove(hijo)
+      disponerObjeto(hijo)
     }
     escena.planosPieza = []
     for (const [casilla, codigo] of pieces) {
@@ -500,6 +516,7 @@ export default function Board3D({
     while (grupo.children.length > 0) {
       const hijo = grupo.children[0]
       grupo.remove(hijo)
+      disponerObjeto(hijo)
     }
     if (!seleccion) return
     const { x, z } = centroCasilla(seleccion)
