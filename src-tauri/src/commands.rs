@@ -18,7 +18,9 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 
+use fabichess_core::accuracy::{accuracy as core_accuracy, AnalyzedMove};
 use fabichess_core::chess::{legal_moves as core_legal_moves, valid_fen};
+use fabichess_core::classify::{classify_move as core_classify_move, Sign};
 use fabichess_core::engine::{EngineAdapter, EngineError, EvalInfo};
 use fabichess_core::games::{
     import_pgn as core_import_pgn, make_move as core_make_move, new_game as core_new_game,
@@ -174,6 +176,31 @@ pub async fn best_move(app: AppHandle, fen: String, engine: String) -> Result<St
 #[tauri::command]
 pub fn import_pgn(pgn: String) -> Result<GameSummary, String> {
     core_import_pgn(&pgn).map_err(|e| e.to_string())
+}
+
+/// Clasifica una jugada con los 10 signos de Chess.com.
+///
+/// `eval_before_cp` y `eval_after_cp` van en la perspectiva del bando
+/// que mueve (el `eval_after` es la evaluación negada de la posición
+/// posterior); el mate se pasa como ±`MATE_CP` (ver `classify.rs`).
+/// `is_sacrifice` lo decide el llamador (el panel, por material).
+/// Función pura: solo valida y delega.
+#[tauri::command]
+pub fn classify_move(
+    eval_before_cp: Option<i32>,
+    eval_after_cp: Option<i32>,
+    played: String,
+    best: String,
+    is_sacrifice: bool,
+) -> Sign {
+    core_classify_move(eval_before_cp, eval_after_cp, &played, &best, is_sacrifice)
+}
+
+/// Precisión media (0–100) de las jugadas analizadas, solo con
+/// evaluaciones de Stockfish. Función pura: solo delega.
+#[tauri::command]
+pub fn accuracy(moves: Vec<AnalyzedMove>) -> f64 {
+    core_accuracy(&moves)
 }
 
 /// Día `day` del plan (1..=84).

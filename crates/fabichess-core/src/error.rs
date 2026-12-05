@@ -23,4 +23,9 @@ pub enum ChessError {
     /// El texto no es un PGN válido o no contiene ninguna partida.
     #[error("PGN inválido")]
     InvalidPgn,
+
+    /// El PGN es de otra variante (p. ej. Chess960) o empieza desde una
+    /// posición personalizada: solo se analiza ajedrez estándar.
+    #[error("variante no compatible: {0} (solo ajedrez estándar desde la posición inicial)")]
+    UnsupportedVariant(String),
 }

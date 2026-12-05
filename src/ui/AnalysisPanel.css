@@ -1,0 +1,178 @@
+/* Panel de análisis de partidas. Reutiliza los tokens de index.css. */
+
+.analisis {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  max-width: 36rem;
+}
+
+.analisis-titulo {
+  margin: 0;
+  font-family: var(--font-titulo);
+  font-size: 2rem;
+  text-transform: uppercase;
+}
+
+.analisis-form {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.analisis-form label {
+  color: var(--color-text-secundario);
+  text-align: left;
+}
+
+.analisis-form textarea {
+  padding: 0.75rem;
+  border: 1px solid var(--color-borde);
+  border-radius: 0.5rem;
+  background: var(--color-bg-elevado);
+  color: var(--color-text);
+  font-family: var(--font-cuerpo);
+  font-size: 0.95rem;
+  resize: vertical;
+}
+
+.analisis-profundidad {
+  color: var(--color-text-secundario);
+  font-size: 0.9rem;
+}
+
+.analisis-progreso,
+.analisis-ayuda,
+.analisis-mensaje {
+  margin: 0;
+  color: var(--color-text-secundario);
+}
+
+.analisis-error {
+  margin: 0;
+  color: #ffb4a2;
+}
+
+.analisis-error button,
+.analisis-detalle button {
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--color-borde);
+  border-radius: 0.5rem;
+  background: var(--color-panel);
+  color: var(--color-text);
+  font-family: var(--font-cuerpo);
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.analisis-resultado {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.analisis-tablero {
+  display: flex;
+  align-items: stretch;
+  gap: 0.75rem;
+  width: 100%;
+}
+
+.analisis-barra {
+  position: relative;
+  width: 1.5rem;
+  min-height: 12rem;
+  overflow: hidden;
+  border: 1px solid var(--color-borde);
+  border-radius: 0.25rem;
+  background: #000;
+}
+
+.analisis-barra-blanca {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: #fff;
+}
+
+.analisis-barra-texto {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-90deg);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-shadow: 0 0 4px #000;
+  white-space: nowrap;
+}
+
+.analisis-precision {
+  width: 100%;
+  padding: 0.75rem;
+  border: 1px solid var(--color-borde);
+  border-radius: 0.5rem;
+  background: var(--color-panel);
+  text-align: center;
+}
+
+.analisis-precision h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.analisis-precision p {
+  margin: 0.25rem 0 0;
+  color: var(--color-text-secundario);
+}
+
+.analisis-precision-total {
+  color: var(--color-text);
+  font-size: 1.75rem;
+  font-weight: 700;
+}
+
+.analisis-lista {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.analisis-lista button {
+  padding: 0.4rem 0.75rem;
+  border: 1px solid var(--color-borde);
+  border-radius: 0.5rem;
+  background: var(--color-panel);
+  color: var(--color-text);
+  font-family: var(--font-cuerpo);
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.analisis-lista button[aria-pressed='true'] {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.analisis-detalle {
+  width: 100%;
+  padding: 0.75rem;
+  border: 1px solid var(--color-borde);
+  border-radius: 0.5rem;
+  background: var(--color-panel);
+  text-align: left;
+}
+
+.analisis-detalle p {
+  margin: 0.25rem 0;
+}

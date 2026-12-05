@@ -7,7 +7,7 @@ use std::io::Cursor;
 use std::ops::ControlFlow;
 use std::str::FromStr;
 
-use pgn_reader::{Outcome, Reader, SanPlus, Visitor};
+use pgn_reader::{Outcome, RawTag, Reader, SanPlus, Visitor};
 use shakmaty::fen::Fen;
 use shakmaty::san::San;
 use shakmaty::{CastlingMode, Chess, EnPassantMode, Position};
@@ -71,9 +71,16 @@ pub fn apply_move(fen: &str, san: &str) -> Result<String, ChessError> {
 }
 
 /// Visitante de `pgn-reader` que recoge la línea principal y el resultado.
+///
+/// También detecta las etiquetas que cambian la partida: `Variant`
+/// distinta de `Standard` (p. ej. Chess960) o `FEN` (posición inicial
+/// personalizada). Solo se analiza ajedrez estándar desde la posición
+/// inicial, así que `parse_pgn` rechaza esos PGN.
 struct GameVisitor {
     moves: Vec<String>,
     result: Option<String>,
+    variant: Option<String>,
+    has_fen: bool,
 }
 
 impl Visitor for GameVisitor {
@@ -82,6 +89,23 @@ impl Visitor for GameVisitor {
     type Output = Game;
 
     fn begin_tags(&mut self) -> ControlFlow<Self::Output, Self::Tags> {
+        ControlFlow::Continue(())
+    }
+
+    fn tag(
+        &mut self,
+        _tags: &mut Self::Tags,
+        name: &[u8],
+        value: RawTag<'_>,
+    ) -> ControlFlow<Self::Output> {
+        if name.eq_ignore_ascii_case(b"Variant") {
+            let variant = value.decode_utf8_lossy();
+            if !variant.eq_ignore_ascii_case("Standard") {
+                self.variant = Some(variant.into_owned());
+            }
+        } else if name.eq_ignore_ascii_case(b"FEN") {
+            self.has_fen = true;
+        }
         ControlFlow::Continue(())
     }
 
@@ -121,15 +145,38 @@ impl Visitor for GameVisitor {
 ///
 /// Las variantes se ignoran (solo se recoge la línea principal).
 /// Un PGN vacío o mal formado da `ChessError::InvalidPgn`.
+/// Un PGN de otra variante (etiqueta `Variant`, p. ej. Chess960) o con
+/// posición inicial personalizada (etiqueta `FEN`) da
+/// `ChessError::UnsupportedVariant`: solo se analiza ajedrez estándar
+/// desde la posición inicial. Las jugadas se revalidan jugándolas desde
+/// la posición inicial: `pgn-reader` solo comprueba la sintaxis SAN, así
+/// que una jugada ilegal (p. ej. `1. e5`) también da `InvalidPgn`.
 pub fn parse_pgn(text: &str) -> Result<Game, ChessError> {
     let mut reader = Reader::new(Cursor::new(text.as_bytes()));
     let mut visitor = GameVisitor {
         moves: Vec::new(),
         result: None,
+        variant: None,
+        has_fen: false,
     };
-    match reader.read_game(&mut visitor) {
-        Ok(Some(game)) => Ok(game),
-        Ok(None) => Err(ChessError::InvalidPgn),
-        Err(_) => Err(ChessError::InvalidPgn),
+    let game = match reader.read_game(&mut visitor) {
+        Ok(Some(game)) => game,
+        Ok(None) => return Err(ChessError::InvalidPgn),
+        Err(_) => return Err(ChessError::InvalidPgn),
+    };
+    if let Some(variant) = visitor.variant {
+        return Err(ChessError::UnsupportedVariant(variant));
     }
+    if visitor.has_fen {
+        return Err(ChessError::UnsupportedVariant(
+            "posición inicial personalizada (etiqueta FEN)".to_string(),
+        ));
+    }
+    // Revalida la legalidad jugando la línea principal desde la
+    // posición inicial (mismo FEN que `games::INITIAL_FEN`).
+    let mut fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1".to_string();
+    for san in &game.moves {
+        fen = apply_move(&fen, san).map_err(|_| ChessError::InvalidPgn)?;
+    }
+    Ok(game)
 }

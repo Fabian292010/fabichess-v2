@@ -86,6 +86,26 @@ export function importPgn(pgn: string): Promise<GameSummary> {
   return invoke<GameSummary>('import_pgn', { pgn })
 }
 
+export function classifyMove(
+  evalBeforeCp: number | null,
+  evalAfterCp: number | null,
+  played: string,
+  best: string,
+  isSacrifice: boolean,
+): Promise<Sign> {
+  return invoke<Sign>('classify_move', {
+    evalBeforeCp,
+    evalAfterCp,
+    played,
+    best,
+    isSacrifice,
+  })
+}
+
+export function accuracy(moves: AnalyzedMove[]): Promise<number> {
+  return invoke<number>('accuracy', { moves })
+}
+
 export function getPlanDay(day: number): Promise<PlanDay> {
   return invoke<PlanDay>('get_plan_day', { day })
 }

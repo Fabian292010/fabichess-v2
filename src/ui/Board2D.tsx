@@ -31,6 +31,10 @@ export type Board2DProps = {
   orientation?: BoardOrientation
   gameId?: string
   lastMove?: { from: Key; to: Key }
+  // Flechas dibujadas sobre el tablero (p. ej. la mejor jugada del
+  // panel de análisis): se aplican con `setAutoShapes` de chessground,
+  // no son jugadas del usuario y no cambian la legalidad.
+  arrows?: { from: Key; to: Key }[]
 }
 
 type ChessgroundApi = ReturnType<typeof Chessground>
@@ -124,6 +128,7 @@ export default function Board2D({
   orientation = 'white',
   gameId,
   lastMove,
+  arrows,
 }: Board2DProps): JSX.Element {
   const boardElRef = useRef<HTMLDivElement>(null)
   const apiRef = useRef<ChessgroundApi | null>(null)
@@ -186,6 +191,13 @@ export default function Board2D({
     fenRef.current = fen
     const state = boardState(fen)
     if (!state) return
+    api.setAutoShapes(
+      (arrows ?? []).map((a) => ({
+        orig: a.from,
+        dest: a.to,
+        brush: 'green',
+      })),
+    )
     const last = lastMove ?? lastMoveInternalRef.current
     const lastMoveKeys = last ? [last.from, last.to] : undefined
     if (!gameId) {
@@ -227,7 +239,7 @@ export default function Board2D({
           movable: { dests: new Map() },
         })
       })
-  }, [fen, orientation, gameId, lastMove])
+  }, [fen, orientation, gameId, lastMove, arrows])
 
   const pieces = useMemo(() => piecesFromFen(fen), [fen])
   const squares = useMemo(() => orderedSquares(orientation), [orientation])

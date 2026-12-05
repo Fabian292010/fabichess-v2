@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react
 import type { JSX } from 'react'
 import Board2D from './ui/Board2D'
 import GameView from './ui/GameView'
+import AnalysisPanel from './ui/AnalysisPanel'
 import { webglDisponible } from './ui/webgl'
 import { makeMove, newGame } from './api/tauri'
 
@@ -18,6 +19,28 @@ const VISTA_KEY = 'fabichess.vistaTablero'
 
 type VistaTablero = '2d' | '3d'
 
+// Rutas por estado (Ruling P4, Task 8): `/` es el tablero libre (y la
+// partida contra Stockfish como subestado), `/analisis` es el panel de
+// análisis y `/puzzles` es un marcador honesto hasta la Task 9. La ruta
+// inicial se lee de `window.location.pathname` para que
+// `page.goto('/analisis')` caiga en el análisis; al navegar se actualiza
+// la URL con `pushState` (sin recargar) para que un refresco vuelva a
+// la misma vista. No hay react-router: el estado basta.
+type Ruta = 'tablero' | 'partida' | 'analisis' | 'puzzles'
+
+function rutaInicial(): Ruta {
+  if (typeof window === 'undefined') return 'tablero'
+  if (window.location.pathname === '/analisis') return 'analisis'
+  if (window.location.pathname === '/puzzles') return 'puzzles'
+  return 'tablero'
+}
+
+function rutaAPath(ruta: Ruta): string {
+  if (ruta === 'analisis') return '/analisis'
+  if (ruta === 'puzzles') return '/puzzles'
+  return '/'
+}
+
 function leerVista(): VistaTablero {
   try {
     return window.localStorage.getItem(VISTA_KEY) === '3d' ? '3d' : '2d'
@@ -30,11 +53,22 @@ export default function App(): JSX.Element {
   const [fen, setFen] = useState(FEN_INICIAL)
   const [gameId, setGameId] = useState<string | undefined>(undefined)
   const [vista, setVista] = useState<VistaTablero>(leerVista)
-  // Navegación mínima por estado (Ruling P10): el tablero libre sigue
-  // en `/` y «Jugar contra Stockfish» monta GameView; la Task 8 la
-  // extenderá a `/analisis` y `/puzzles`.
-  const [pantalla, setPantalla] = useState<'tablero' | 'partida'>('tablero')
+  // Navegación mínima por estado (Ruling P10, extendida por la Task 8):
+  // el tablero libre sigue en `/` y «Jugar contra Stockfish» monta
+  // GameView; `/analisis` monta AnalysisPanel y `/puzzles` es un
+  // marcador hasta la Task 9.
+  const [ruta, setRuta] = useState<Ruta>(rutaInicial)
   const webgl = useMemo(() => webglDisponible(), [])
+
+  const irA = useCallback((nueva: Ruta): void => {
+    setRuta(nueva)
+    try {
+      window.history.pushState(null, '', rutaAPath(nueva))
+    } catch {
+      // Sin historial (p. ej. vista previa embebida): la vista cambia
+      // igual; solo la URL no se actualiza.
+    }
+  }, [])
 
   // Sin WebGL, la vista 3D no existe: se muestra 2D con aviso.
   const vistaEfectiva: VistaTablero =
@@ -112,11 +146,43 @@ export default function App(): JSX.Element {
           Sin WebGL, el tablero se muestra en 2D.
         </p>
       ) : null}
-      {pantalla === 'partida' ? (
+      {ruta !== 'partida' ? (
+        <nav className="selector-vista" aria-label="Secciones">
+          <button
+            type="button"
+            aria-pressed={ruta === 'tablero'}
+            onClick={() => irA('tablero')}
+          >
+            Tablero
+          </button>
+          <button
+            type="button"
+            aria-pressed={ruta === 'analisis'}
+            onClick={() => irA('analisis')}
+          >
+            Análisis
+          </button>
+          <button
+            type="button"
+            aria-pressed={ruta === 'puzzles'}
+            onClick={() => irA('puzzles')}
+          >
+            Puzzles
+          </button>
+        </nav>
+      ) : null}
+      {ruta === 'partida' ? (
         <GameView
           vista={vistaEfectiva}
-          onVolver={() => setPantalla('tablero')}
+          onVolver={() => irA('tablero')}
         />
+      ) : ruta === 'analisis' ? (
+        <AnalysisPanel />
+      ) : ruta === 'puzzles' ? (
+        <section aria-label="Puzzles">
+          <h2 className="titulo">Puzzles</h2>
+          <p className="subtitulo">Los puzzles llegan en la próxima tarea.</p>
+        </section>
       ) : (
         <>
           {vistaEfectiva === '3d' ? (
@@ -140,7 +206,7 @@ export default function App(): JSX.Element {
           <button
             type="button"
             className="btn-primary"
-            onClick={() => setPantalla('partida')}
+            onClick={() => setRuta('partida')}
           >
             Jugar contra Stockfish
           </button>

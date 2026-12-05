@@ -16,6 +16,8 @@ describe('contrato IPC', () => {
       'analyzePosition',
       'bestMove',
       'importPgn',
+      'classifyMove',
+      'accuracy',
       'getPlanDay',
       'saveProgress',
       'loadProgress',

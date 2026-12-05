@@ -1,6 +1,8 @@
 //! Núcleo de FabiChess v2: reglas de ajedrez, motores, datos y coach.
 
+pub mod accuracy;
 pub mod chess;
+pub mod classify;
 pub mod engine;
 pub mod error;
 pub mod games;
