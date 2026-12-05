@@ -121,14 +121,10 @@ npx wdio config   # interactivo: runner local, Mocha, Spec Reporter
 la clave de la capability es `application`, no `binary`):
 
 ```js
-import os from 'node:os'
 import path from 'node:path'
-import { spawn } from 'node:child_process'
 
 // Ruta del repo (ajustar si cambia); el binario es target/release/fabichess.
 const REPO = '/home/hatch/workspace/fabichess-v2'
-
-let tauriDriver
 
 export const config = {
   host: '127.0.0.1',
@@ -147,17 +143,11 @@ export const config = {
   framework: 'mocha',
   reporters: ['spec'],
   mochaOpts: { ui: 'bdd', timeout: 60000 },
-  // tauri-driver debe estar corriendo antes de crear la sesión.
-  beforeSession: () => {
-    tauriDriver = spawn(
-      path.resolve(os.homedir(), '.cargo', 'bin', 'tauri-driver'),
-      [],
-      { stdio: [null, process.stdout, process.stderr] },
-    )
-  },
-  afterSession: () => {
-    tauriDriver?.kill()
-  },
+  // tauri-driver se arranca UNA sola vez, a mano, en el paso 2 de
+  // Launch A (`tauri-driver &` + PID en /tmp/tauri-driver.pid); esta
+  // config solo se conecta a él (host 127.0.0.1, puerto 4444). No hay
+  // beforeSession que lo arranque ni afterSession que lo mate: el
+  // Cleanup es el único dueño de matarlo, por ese PID.
 }
 ```
 
@@ -174,19 +164,23 @@ el PID de la app; se obtiene con `pgrep` una vez creada la sesión:
 pgrep -f 'target/release/fabichess' > /tmp/fabichess-app.pid   # PID_APP
 # Antes de crear la sesión debe devolver vacío (ninguna instancia en
 # marcha); después, exactamente un PID. Si hay más de uno, hay otra
-# instancia abierta: cerrarla antes de seguir.
+# instancia abierta: cerrarla antes de seguir. Si el `pgrep` sale
+# vacío tras crear la sesión, probar `pgrep -f fabichess` (por si el
+# driver lanzó el binario por otra ruta) y guardar ese PID en
+# /tmp/fabichess-app.pid igualmente.
 ```
 
 Si `browser.deleteSession()` (o el fin de la corrida wdio) no cierra
 la app, matarla por ese PID en el Cleanup. `tauri-driver` se mata por
-el PID guardado en `/tmp/tauri-driver.pid` (o por el proceso hijo de
-`wdio.conf.mjs`, que ya lo mata en `afterSession`).
+el PID guardado en `/tmp/tauri-driver.pid`, y solo el Cleanup lo
+mata: `wdio.conf.mjs` no lo arranca ni lo mata (una sola vía de
+arranque, la manual del paso 2).
 
 **Navegación dentro de la app bajo el driver.** La sesión abre la app
 en `/`; NO se usa `browser.url()` ni `page.goto()`: la webview es
 `tauri://localhost` y la app solo lee `window.location.pathname` al
 cargar (`src/App.tsx:41-45`); dentro, la navegación es por clic en los
-botones de `nav[aria-label="Secciones"]` (`src/App.tsx:212-247`):
+botones de `nav[aria-label="Secciones"]` (`src/App.tsx:178-221`):
 **Tablero**, **Análisis**, **Puzzles**, **Plan**, **Panel**,
 **Ajustes**. Cada journey indica su botón (ver Drive).
 
@@ -198,7 +192,9 @@ botones de `nav[aria-label="Secciones"]` (`src/App.tsx:212-247`):
 > display ni WebKitWebDriver (el driver aborta con `can not find
 > binary WebKitWebDriver in the PATH`), así que la sesión no se pudo
 > crear aquí. La primera corrida en máquina con display debe confirmar
-> que la sesión abre la ventana y que `pgrep` devuelve el PID.
+> que la sesión abre la ventana y que `pgrep` devuelve el PID. Si la
+> sesión falla con release, probar con `target/debug/fabichess` tras
+> `cargo tauri build --debug`.
 
 Listo significa: la ventana `FabiChess v2` (1280×800, título en
 `tauri.conf.json`) está visible y el tablero de `/` responde. Un
@@ -324,7 +320,7 @@ porque esa es la forma en que se probaron en la vista previa web
   journeys.
 - **`page.goto('/ruta')` solo vale para el camino B.** En el binario
   la sesión ya abre la app en `/` y se navega por clic en los botones
-  de `nav[aria-label="Secciones"]` (`src/App.tsx:212-247`): **Tablero**
+  de `nav[aria-label="Secciones"]` (`src/App.tsx:178-221`): **Tablero**
   (`/`), **Análisis** (`/analisis`), **Puzzles** (`/puzzles`),
   **Plan** (`/plan`), **Panel** (`/panel`), **Ajustes** (`/ajustes`).
   Cada feature indica su botón al inicio de su sección de manejo.
@@ -380,8 +376,10 @@ Matar **solo lo que esta corrida arrancó**, por PID guardado, nunca
 por nombre de proceso (`pkill fabichess` mataría la sesión del
 usuario). Los PIDs se guardaron en Launch A
 (`/tmp/fabichess-app.pid` vía `pgrep`, `/tmp/tauri-driver.pid` vía
-`$!`); `wdio.conf.mjs` ya mata `tauri-driver` en `afterSession`, así
-que este paso es el respaldo manual:
+`$!`). Este paso es el **único** dueño de matar `tauri-driver`
+(`wdio.conf.mjs` no lo mata en `afterSession`): una sola vía de
+arranque y un solo dueño del proceso, para que ningún `kill` se
+encuentre el proceso ya muerto:
 
 ```bash
 kill $(cat /tmp/fabichess-app.pid 2>/dev/null) $(cat /tmp/tauri-driver.pid 2>/dev/null) <PID_PREVIEW> 2>/dev/null
