@@ -74,6 +74,21 @@ export function newGame(): Promise<string> {
   return invoke<string>('new_game')
 }
 
+// ¿Corre la app dentro del runtime Tauri? `invoke` de
+// `@tauri-apps/api/core` llama a `window.__TAURI_INTERNALS__.invoke`,
+// así que la presencia de ese objeto es la señal de que el IPC puede
+// funcionar. `isTauri()` de la misma librería mira otra bandera
+// (`window.isTauri`) que el mock e2e no pone y que no es lo que usa
+// `invoke`; por eso la detección se hace aquí, sobre
+// `__TAURI_INTERNALS__`, y no con `isTauri()`. En la vista previa web
+// no existe: ahí `newGame` falla siempre por diseño y el fallo es
+// esperado, no un error que mostrar.
+export function hayRuntimeTauri(): boolean {
+  if (typeof window === 'undefined') return false
+  const w = window as unknown as { __TAURI_INTERNALS__?: unknown }
+  return w.__TAURI_INTERNALS__ !== undefined && w.__TAURI_INTERNALS__ !== null
+}
+
 export function legalMoves(gameId: string, fen: string): Promise<string[]> {
   return invoke<string[]>('legal_moves', { gameId, fen })
 }

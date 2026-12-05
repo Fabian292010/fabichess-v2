@@ -40,10 +40,44 @@ test('ante un fallo de carga aparece Reintentar y al pulsarlo se reintenta', asy
   await expect(
     page.getByRole('button', { name: 'Reintentar' }),
   ).toBeVisible()
+  // Con la carga ya fallida no se sigue mostrando «Cargando puzzle…»
+  // (Task 12 fix 1, M-3).
+  await expect(page.getByText('Cargando puzzle…')).toHaveCount(0)
   await page.getByRole('button', { name: 'Reintentar' }).click()
   // El reintento repite solo la carga del puzzle: el tablero se
   // desbloquea y el botón desaparece.
   await expect(page.locator('[data-board-locked]')).toHaveCount(0)
+  await expect(
+    page.getByRole('button', { name: 'Reintentar' }),
+  ).toHaveCount(0)
+})
+
+test('en la raíz, ante un fallo de newGame aparece Reintentar y al pulsarlo el tablero revive', async ({
+  page,
+}) => {
+  await setMockFlagBeforeLoad(page, '__MOCK_NEWGAME_FAIL_ONCE', true)
+  await page.goto('/')
+  await expect(
+    page.getByRole('button', { name: 'Reintentar' }),
+  ).toBeVisible()
+  await page.getByRole('button', { name: 'Reintentar' }).click()
+  await expect(
+    page.getByRole('button', { name: 'Reintentar' }),
+  ).toHaveCount(0)
+  // El reintento repite solo `newGame`: el tablero vuelve a pedir las
+  // jugadas legales al core y d2-d4 mueve el peón.
+  await page
+    .locator('[data-square="d2"]')
+    .dragTo(page.locator('[data-square="d4"]'), { force: true })
+  await expect(
+    page.locator('[data-square="d4"] [data-piece="wP"]'),
+  ).toBeVisible()
+})
+
+test('en la raíz sin fallo no se muestra ningún Reintentar', async ({
+  page,
+}) => {
+  await page.goto('/')
   await expect(
     page.getByRole('button', { name: 'Reintentar' }),
   ).toHaveCount(0)

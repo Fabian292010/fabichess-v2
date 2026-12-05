@@ -43,10 +43,10 @@ export default function Settings(): JSX.Element {
         <div>
           <dt>Estado del motor</dt>
           <dd>
-            Disponible en Windows y Linux. En Android, el motor no está
-            disponible en Android en esta fase: la .apk se instala sin
-            Stockfish y jugar contra el motor o analizar no funciona ahí
-            todavía. El tablero, los puzzles y el plan sí funcionan.
+            Disponible en Windows y Linux; el motor no está disponible
+            en Android en esta fase: la .apk se instala sin Stockfish y
+            jugar contra el motor o analizar no funciona ahí todavía. El
+            tablero, los puzzles y el plan sí funcionan.
           </dd>
         </div>
         <div>

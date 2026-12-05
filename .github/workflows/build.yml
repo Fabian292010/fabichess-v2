@@ -2,7 +2,12 @@
 #
 # Compila los instaladores nativos en runners de GitHub, en el orden
 # de prioridad decidido por Fabián (Ruling P20, 2026-12-05):
-# Windows primero, luego Android e iOS, Linux al final.
+# Windows primero, luego Android e iOS, Linux al final. El orden es de
+# ejecución, no solo declarativo: los jobs se encadenan con `needs:`
+# (Ruling P21), así que Android no empieza hasta que Windows termina y
+# Linux no empieza hasta que Android termina. Si Windows falla, Android
+# y Linux se saltan en esa corrida: se arregla Windows primero, que es
+# la plataforma prioritaria de Fabián.
 #   - Windows (.exe NSIS) en windows-latest
 #   - Android (.apk) en ubuntu-22.04 (el proyecto `gen/android` lo crea
 #     CI con `tauri android init`; `src-tauri/gen/` está en .gitignore
@@ -63,6 +68,7 @@ jobs:
 
   android:
     name: Android (.apk, sin Stockfish)
+    needs: windows
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -92,7 +98,7 @@ jobs:
       # Android (ver src/ui/Settings.tsx); el fallback móvil del motor
       # (WASM/FFI) queda fuera de la Fase 1.
       - name: Keystore de firma (solo si existen los secretos)
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' && secrets.ANDROID_KEY_ALIAS != '' && secrets.ANDROID_KEY_PASSWORD != '' }}
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -120,6 +126,7 @@ jobs:
 
   linux:
     name: Linux (AppImage + .deb)
+    needs: android
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4

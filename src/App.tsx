@@ -8,7 +8,7 @@ import PlanView from './ui/PlanView'
 import Dashboard from './ui/Dashboard'
 import Settings from './ui/Settings'
 import { webglDisponible } from './ui/webgl'
-import { makeMove, newGame } from './api/tauri'
+import { makeMove, newGame, hayRuntimeTauri } from './api/tauri'
 import type { Puzzle } from './api/tauri'
 
 // Three.js pesa ~600 KB: solo se descarga cuando se elige la vista 3D.
@@ -103,20 +103,29 @@ export default function App(): JSX.Element {
     }
   }, [])
 
-  useEffect(() => {
-    let viva = true
+  // Estado de error al crear la sesión del tablero libre (Task 12
+  // fix 1, I-1): solo se muestra cuando hay runtime Tauri; sin runtime
+  // (vista previa web) el fallo de `newGame` es esperado y silencioso.
+  const [errorCargaTablero, setErrorCargaTablero] = useState(false)
+
+  // Crea la sesión del tablero libre. Si el IPC falla con runtime
+  // Tauri, el tablero quedaría muerto sin salida, así que se marca el
+  // error y se ofrece «Reintentar», que repite solo `newGame` (nunca
+  // recarga la página). Sin runtime el fallo se traga en silencio.
+  const crearPartida = useCallback((): void => {
+    setErrorCargaTablero(false)
     newGame()
       .then((id) => {
-        if (viva) setGameId(id)
+        setGameId(id)
       })
       .catch(() => {
-        // Sin runtime Tauri (vista previa web): no hay sesión; el tablero
-        // se muestra pero no pide jugadas legales.
+        if (hayRuntimeTauri()) setErrorCargaTablero(true)
       })
-    return () => {
-      viva = false
-    }
   }, [])
+
+  useEffect(() => {
+    crearPartida()
+  }, [crearPartida])
 
   const handleMove = useCallback(
     (san: string): void => {
@@ -233,6 +242,18 @@ export default function App(): JSX.Element {
         <Settings />
       ) : (
         <>
+          {errorCargaTablero ? (
+            <p className="aviso-webgl" role="alert">
+              No se pudo crear la partida: el núcleo no responde.{' '}
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={crearPartida}
+              >
+                Reintentar
+              </button>
+            </p>
+          ) : null}
           {vistaEfectiva === '3d' ? (
             <Suspense
               fallback={

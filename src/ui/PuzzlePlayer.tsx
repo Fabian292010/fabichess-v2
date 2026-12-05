@@ -382,7 +382,7 @@ export default function PuzzlePlayer({
         <span data-clock>{formatearReloj(restanteSeg)}</span>
       </div>
 
-      {bloqueado ? (
+      {bloqueado && !cargaFallida ? (
         <p className="puzzles-cargando" data-board-locked role="status">
           Cargando puzzle…
         </p>
