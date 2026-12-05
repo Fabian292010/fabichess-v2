@@ -26,9 +26,19 @@
 // «Elo estimado» (prohibido siempre).
 //
 // El sacrificio lo decide el panel por material (P=100, C=A=300,
-// T=500, D=900): el material del que mueve es menor después de su
-// jugada que antes, es decir, entregó una pieza sin ganar material
-// equivalente en esa jugada. No se afirma análisis de compensación.
+// T=500, D=900): se compara el material del que mueve antes de su
+// jugada con después de la respuesta del rival; si bajó, la pieza se
+// entregó de verdad. En la propia jugada el material del que mueve
+// nunca baja (capturar quita piezas del rival), así que medirlo solo
+// en la jugada no detectaría ningún sacrificio. Sin respuesta (última
+// jugada) no se puede confirmar y es false. No se afirma análisis de
+// compensación.
+//
+// Teoría solo en la apertura: `classify_move` devuelve Book para
+// cualquier mejor jugada que mantiene la igualdad, pero sin libro de
+// aperturas eso solo es fiable en los primeros 12 plies; fuera de
+// ellos el panel muestra la jugada como La mejor (ver `PLY_MAX_TEORIA`
+// y la regla en `classify.rs`).
 //
 // Mate/ahogado: si la partida termina en mate o ahogado, el análisis
 // termina ahí (no se llama al motor sobre la posición terminal) y la
@@ -49,6 +59,12 @@ import './AnalysisPanel.css'
 
 // Profundidad fija de búsqueda de Stockfish por posición.
 const PROFUNDIDAD = 10
+
+// Teoría solo en la apertura: `classify_move` puede devolver Book en
+// cualquier ply, pero sin libro de aperturas solo es fiable en los
+// primeros 12 plies (índices de jugada 0-11); a partir del ply 13 el
+// panel muestra esa jugada como La mejor.
+const PLY_MAX_TEORIA = 12
 
 // Centipeones que representan un mate ya dado (mismo valor que
 // `MATE_CP` en `classify.rs`).
@@ -319,16 +335,26 @@ export default function AnalysisPanel(): JSX.Element {
         const despues = cpDespues(evalsCaminados[i + 1], terminalCaminado[i + 1])
         const mejorSan = sanDeUci(fensCaminados[i], infoAntes.bestMove)
         const color: 'w' | 'b' = i % 2 === 0 ? 'w' : 'b'
+        // Sacrificio: el material del que mueve antes de su jugada
+        // comparado con después de la respuesta del rival; si bajó, la
+        // pieza se entregó de verdad. Sin respuesta (última jugada) no
+        // se puede confirmar y es false.
         const sacrificio =
+          i + 2 <= n &&
           materialDeFen(fensCaminados[i], color) >
-          materialDeFen(fensCaminados[i + 1], color)
-        const signo = await classifyMove(
+            materialDeFen(fensCaminados[i + 2], color)
+        let signo = await classifyMove(
           antes,
           despues,
           resumen.moves[i],
           mejorSan,
           sacrificio,
         )
+        // Teoría solo en la apertura (ver `PLY_MAX_TEORIA`): fuera de
+        // ella, una mejor jugada que mantiene la igualdad es La mejor.
+        if (signo === 'book' && i >= PLY_MAX_TEORIA) {
+          signo = 'best'
+        }
         if (run !== runRef.current) return
         analizadosCaminados.push({
           san: resumen.moves[i],

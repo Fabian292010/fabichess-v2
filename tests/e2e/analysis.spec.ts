@@ -95,3 +95,73 @@ test('fallo del motor: Reintentar repite el análisis sin recargar', async ({
   await page.getByRole('button', { name: 'Reintentar' }).click()
   await expect(page.getByText('Precisión (Stockfish, en la app)')).toBeVisible()
 })
+
+test('un sacrificio real con la mejor jugada se marca brillante', async ({
+  page,
+}) => {
+  // 3. b6 entrega el peón (3...cxb6 lo captura en la respuesta) y es
+  // la mejor jugada según el mock: con la regla vieja salía «Teoría»
+  // porque el sacrificio se medía solo en la propia jugada.
+  await analizarPgn(page, '1. a4 b5 2. axb5 a5 3. b6 cxb6 *')
+  await expect(page.getByText('Precisión (Stockfish, en la app)')).toBeVisible()
+  await expect(
+    page.locator('[data-move-list] [data-move-index="4"]'),
+  ).toContainText('¡Brillante!')
+})
+
+test('una dama perdida muestra el signo y la evaluación con el signo correcto', async ({
+  page,
+}) => {
+  // 3. Qxf7+ cuelga la dama (3...Kxf7 la captura): la evaluación
+  // después es +1.0 para las blancas (un peón de ventaja antes de
+  // perder la dama); sin la negación de la evaluación posterior
+  // saldría −1.0 y el signo sería un error.
+  await analizarPgn(page, '1. e4 e5 2. Qh5 Nf6 3. Qxf7+ Kxf7 *')
+  await expect(page.getByText('Precisión (Stockfish, en la app)')).toBeVisible()
+  await expect(
+    page.locator('[data-move-list] [data-move-index="4"]'),
+  ).toContainText('Excelente')
+  await expect(
+    page.locator('[data-move-list] [data-move-index="5"]'),
+  ).toContainText('La mejor')
+  await page.locator('[data-move-list] [data-move-index="4"]').click()
+  await expect(
+    page.getByText(/Evaluación antes: 0\.0 · después: \+1\.0/),
+  ).toBeVisible()
+})
+
+test('ahogado con ventaja material: signo real y precisión por debajo de 100', async ({
+  page,
+}) => {
+  // Ahogado más rápido de Sam Loyd: las blancas llegan con +10 de
+  // ventaja material y 10. Qe6 ahoga en vez de ganar; la precisión
+  // total no es 100% y el signo de la última jugada es real.
+  await analizarPgn(
+    page,
+    '1. e3 a5 2. Qh5 Ra6 3. Qxa5 h5 4. Qxc7 Rah6 5. h4 f6 6. Qxd7+ Kf7 7. Qxb7 Qd3 8. Qxb8 Qh7 9. Qxc8 Kg6 10. Qe6 *',
+  )
+  await expect(page.getByText('Precisión (Stockfish, en la app)')).toBeVisible()
+  await expect(page.getByText(/Tablas por ahogado/i)).toBeVisible()
+  await expect(
+    page.locator('[data-move-list] [data-move-index="18"]'),
+  ).toContainText('Victoria escapada')
+  await expect(page.locator('.analisis-precision-total')).toContainText('95%')
+  await expect(page.getByText(/Blancas: 90% · Negras: 100%/)).toBeVisible()
+})
+
+test('una mejor jugada en el medio juego no se marca como teoría', async ({
+  page,
+}) => {
+  // Ruy Lopez, línea principal: 17. a5 es la mejor jugada con pérdida 0
+  // e igualdad material, pero está en el medio juego (ply 33), así que
+  // no es teoría; solo 3...Nc6 (apertura) conserva «Teoría».
+  await analizarPgn(
+    page,
+    '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 d6 8. c3 O-O 9. h3 Nb8 10. d4 Nbd7 11. Nbd2 Bb7 12. Bc2 Re8 13. Nf1 Bf8 14. Ng3 g6 15. a4 c5 16. d5 Nb6 17. a5 Nc4 18. b3 Na3 19. b4 cxb4 20. cxb4 *',
+  )
+  await expect(page.getByText('Precisión (Stockfish, en la app)')).toBeVisible()
+  await expect(
+    page.locator('[data-move-list] [data-move-index="32"]'),
+  ).toContainText('La mejor')
+  await expect(page.getByText('Teoría')).toHaveCount(1)
+})

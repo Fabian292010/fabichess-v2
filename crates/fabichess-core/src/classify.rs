@@ -32,6 +32,12 @@
 //! |            |   (`despues <= 200`, `perdida >= 200`) sin quedar perdiendo   |
 //! | Blunder    | `perdida > 300` (o quedar perdiendo tras una gran pérdida)    |
 //!
+//! `Book` lo devuelve `classify_move` para cualquier mejor jugada que
+//! mantiene la igualdad, pero el panel lo restringe a la apertura
+//! (primeros 12 plies) y fuera de ella lo muestra como `Best`: sin
+//! libro de aperturas no se puede afirmar que una jugada tardía sea
+//! teoría.
+//!
 //! Precedencia cuando la jugada no es la mejor: si la pérdida es grande
 //! y la posición queda perdedora (`despues < -100`) es Blunder; si había
 //! victoria clara y se escapó sin quedar perdiendo es MissedWin; si no,
@@ -68,6 +74,8 @@ pub enum Sign {
     /// Buena jugada (pérdida ≤ 50 cp).
     Good,
     /// Jugada de teoría: mejor jugada que mantiene la igualdad.
+    /// El llamador (el panel) solo la muestra en la apertura
+    /// (primeros 12 plies); fuera de ella la trata como `Best`.
     Book,
     /// La mejor jugada en una posición forzada (cede ≥ 100 cp aun así).
     Forced,
@@ -85,9 +93,13 @@ pub enum Sign {
 ///
 /// `played` y `best` son SAN (la mejor jugada es la del motor para la
 /// posición anterior). `is_sacrifice` lo decide el llamador: el material
-/// del que mueve (P=100, C=A=300, T=500, D=900) es menor después de su
-/// jugada que antes, es decir, entregó una pieza sin ganar material
-/// equivalente en esa jugada (sin análisis de compensación).
+/// del que mueve (P=100, C=A=300, T=500, D=900) es menor después de la
+/// respuesta del rival que antes de su jugada, es decir, entregó una
+/// pieza sin ganar material equivalente en esa jugada (sin análisis de
+/// compensación). Sin respuesta (última jugada) el llamador pasa
+/// `false`: en la propia jugada el material del que mueve nunca baja,
+/// así que comparar solo antes/después de la jugada no detectaría
+/// ningún sacrificio.
 pub fn classify_move(
     eval_before_cp: Option<i32>,
     eval_after_cp: Option<i32>,
