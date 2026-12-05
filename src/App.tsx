@@ -8,14 +8,11 @@ import PlanView from './ui/PlanView'
 import Dashboard from './ui/Dashboard'
 import Settings from './ui/Settings'
 import { webglDisponible } from './ui/webgl'
-import { makeMove, newGame, hayRuntimeTauri } from './api/tauri'
+import { makeMove, newGame, hayRuntimeTauri, FEN_INICIAL } from './api/tauri'
 import type { Puzzle } from './api/tauri'
 
 // Three.js pesa ~600 KB: solo se descarga cuando se elige la vista 3D.
 const Board3D = lazy(() => import('./ui/Board3D'))
-
-const FEN_INICIAL =
-  'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 
 // Clave de la preferencia de vista 3D/2D en localStorage. No hay
 // almacén de Ajustes todavía: la preferencia vive aquí de forma mínima

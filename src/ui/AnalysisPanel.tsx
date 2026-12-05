@@ -199,6 +199,12 @@ function formatearCpBlancas(cp: number | null): string {
   return peones > 0 ? `+${peones.toFixed(1)}` : peones.toFixed(1)
 }
 
+// Precisión de un color: null (sin jugadas analizadas) se muestra «—».
+function formatearPrecision(precision: number | null): string {
+  if (precision === null) return '—'
+  return `${Math.round(precision)}%`
+}
+
 export default function AnalysisPanel({
   onConvertirEnPuzzle,
 }: {
@@ -218,8 +224,8 @@ export default function AnalysisPanel({
   const [mejores, setMejores] = useState<string[]>([])
   const [precision, setPrecision] = useState<{
     total: number
-    blancas: number
-    negras: number
+    blancas: number | null
+    negras: number | null
   } | null>(null)
   const [seleccionada, setSeleccionada] = useState<number | null>(null)
   const [mensajePuzzle, setMensajePuzzle] = useState<string | null>(null)
@@ -373,17 +379,19 @@ export default function AnalysisPanel({
       }
       setAnalizados(analizadosCaminados)
       setMejores(mejoresCaminados)
-      // 5. Precisión total y por color, solo con Stockfish.
+      // 5. Precisión total y por color, solo con Stockfish. Un color
+      // sin jugadas analizadas es null y se muestra «—»: sin la
+      // guarda, `accuracy([])` es 0 y un color sin jugadas mostraba
+      // «Negras: 0%» (M-2).
       setProgreso('Calculando la precisión…')
       const total = await accuracy(analizadosCaminados)
       if (run !== runRef.current) return
-      const blancas = await accuracy(
-        analizadosCaminados.filter((_, i) => i % 2 === 0),
-      )
+      const blancasMov = analizadosCaminados.filter((_, i) => i % 2 === 0)
+      const negrasMov = analizadosCaminados.filter((_, i) => i % 2 === 1)
+      const blancas =
+        blancasMov.length > 0 ? await accuracy(blancasMov) : null
       if (run !== runRef.current) return
-      const negras = await accuracy(
-        analizadosCaminados.filter((_, i) => i % 2 === 1),
-      )
+      const negras = negrasMov.length > 0 ? await accuracy(negrasMov) : null
       if (run !== runRef.current) return
       setPrecision({ total, blancas, negras })
       setProgreso(null)
@@ -532,8 +540,8 @@ export default function AnalysisPanel({
                 {Math.round(precision.total)}%
               </p>
               <p>
-                Blancas: {Math.round(precision.blancas)}% · Negras:{' '}
-                {Math.round(precision.negras)}%
+                Blancas: {formatearPrecision(precision.blancas)} · Negras:{' '}
+                {formatearPrecision(precision.negras)}
               </p>
             </div>
           ) : null}

@@ -26,15 +26,18 @@ import type { Key } from 'chessground/types'
 import Board2D from './Board2D'
 import type { BoardOrientation } from './Board2D'
 import CoachPanel from './CoachPanel'
-import { analyzePosition, legalMoves, makeMove, newGame } from '../api/tauri'
+import {
+  analyzePosition,
+  legalMoves,
+  makeMove,
+  newGame,
+  FEN_INICIAL,
+} from '../api/tauri'
 import type { MoveResult } from '../api/tauri'
 import './GameView.css'
 
 // Three.js pesa ~600 KB: solo se descarga cuando se elige la vista 3D.
 const Board3D = lazy(() => import('./Board3D'))
-
-const FEN_INICIAL =
-  'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 
 // Nivel → profundidad de búsqueda de Stockfish.
 const NIVELES = [
@@ -309,10 +312,16 @@ export default function GameView({ vista, onVolver }: GameViewProps): JSX.Elemen
   return (
     <section className="partida" aria-label="Partida contra Stockfish">
       <div className="partida-controles">
+        {/* I-2: cambiar de color es destructivo (resetea FEN e
+            historial), así que los botones se deshabilitan mientras
+            hay partida en curso; «Nueva partida» sigue siendo el
+            reinicio explícito. */}
         <div role="group" aria-label="Color">
           <button
             type="button"
             aria-pressed={colorUsuario === 'white'}
+            disabled={historial.length > 0 && !resultado}
+            title="Termina la partida para cambiar de color"
             onClick={() => empezarPartida('white')}
           >
             Blancas
@@ -320,6 +329,8 @@ export default function GameView({ vista, onVolver }: GameViewProps): JSX.Elemen
           <button
             type="button"
             aria-pressed={colorUsuario === 'black'}
+            disabled={historial.length > 0 && !resultado}
+            title="Termina la partida para cambiar de color"
             onClick={() => empezarPartida('black')}
           >
             Negras

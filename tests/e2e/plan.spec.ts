@@ -54,3 +54,24 @@ test('el panel muestra números reales tras completar un día', async ({ page })
     page.getByText('Sin datos todavía: en esta fase aún no se guardan partidas.'),
   ).toBeVisible()
 })
+
+test('fallo al guardar: muestra error con Reintentar y no resetea a día 1', async ({
+  page,
+}) => {
+  // I-1: si `save_progress` rechaza, el Plan muestra el error con
+  // Reintentar en vez de tragárselo y mostrar el día 1 por defecto.
+  await page.goto('/plan')
+  await page.evaluate(() => {
+    ;(window as unknown as Record<string, unknown>).__MOCK_SAVE_FAIL_ONCE =
+      true
+  })
+  await page.getByRole('button', { name: 'Completar día' }).click()
+  await expect(page.getByRole('alert')).toContainText(/guardar/i)
+  await expect(page.getByRole('button', { name: 'Reintentar' })).toBeVisible()
+  await expect(page.getByText('Día 2 de 84')).toHaveCount(0)
+  // Reintentar recarga el progreso real (día 1, sin guardar): no hubo
+  // reseteo silencioso.
+  await page.getByRole('button', { name: 'Reintentar' }).click()
+  await expect(page.getByText('Día 1 de 84')).toBeVisible()
+  await expect(page.getByText('0 XP')).toBeVisible()
+})

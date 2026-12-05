@@ -290,23 +290,25 @@ fn db_path(app: &AppHandle) -> Result<PathBuf, String> {
 
 /// Guarda el progreso en SQLite (`db.rs`). La racha se recalcula desde
 /// las fechas de finalización y el nivel desde el XP; el comando solo
-/// valida y delega. Misma firma IPC que en la Task 4.
+/// valida y delega. Misma firma IPC que en la Task 4, salvo que ahora
+/// devuelve `Result`: un fallo de la ruta o de la BD llega al frontend
+/// como `Err` en vez de tragarse en silencio (I-1) — `PlanView` ya
+/// muestra el error con Reintentar.
 #[tauri::command]
-pub fn save_progress(app: AppHandle, progress: Progress) {
-    let Ok(path) = db_path(&app) else {
-        return;
-    };
-    let _ = core_save_progress(&path, &progress);
+pub fn save_progress(app: AppHandle, progress: Progress) -> Result<Progress, String> {
+    let path = db_path(&app)?;
+    core_save_progress(&path, &progress).map_err(|e| e.to_string())
 }
 
 /// Carga el progreso desde SQLite (`db.rs`); sin DB, el progreso por
-/// defecto. Misma firma IPC que en la Task 4.
+/// defecto. Devuelve `Result`: un fallo de la ruta o una DB corrupta
+/// llega al frontend como `Err` en vez de disfrazarse de progreso por
+/// defecto (I-1) — `PlanView` y `Dashboard` ya muestran el error con
+/// Reintentar.
 #[tauri::command]
-pub fn load_progress(app: AppHandle) -> Progress {
-    let Ok(path) = db_path(&app) else {
-        return Progress::default();
-    };
-    core_load_progress(&path).unwrap_or_default()
+pub fn load_progress(app: AppHandle) -> Result<Progress, String> {
+    let path = db_path(&app)?;
+    core_load_progress(&path).map_err(|e| e.to_string())
 }
 
 #[cfg(test)]

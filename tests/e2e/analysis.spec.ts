@@ -159,7 +159,7 @@ test('una mejor jugada en el medio juego no se marca como teoría', async ({
 }) => {
   // Ruy Lopez, línea principal: 17. a5 es la mejor jugada con pérdida 0
   // e igualdad material, pero está en el medio juego (ply 33), así que
-  // no es teoría; solo 3...Nc6 (apertura) conserva «Teoría».
+  // no es teoría; solo 2...Nc6 (apertura) conserva «Teoría».
   await analizarPgn(
     page,
     '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 d6 8. c3 O-O 9. h3 Nb8 10. d4 Nbd7 11. Nbd2 Bb7 12. Bc2 Re8 13. Nf1 Bf8 14. Ng3 g6 15. a4 c5 16. d5 Nb6 17. a5 Nc4 18. b3 Na3 19. b4 cxb4 20. cxb4 *',
@@ -181,4 +181,12 @@ test('Aurelio aparece junto al tablero y explica el Gambito de Dama', async ({
   await expect(coach).toContainText('Gambito de Dama')
   await expect(coach).toContainText('Eslava')
   await expect(coach).toContainText('Tu libro sugiere: Nf3')
+})
+
+test('un color sin jugadas muestra «—» en vez de 0%', async ({ page }) => {
+  // M-2: en `1. e4 *` las negras no tienen jugadas analizadas: su
+  // precisión es «—», no «0%».
+  await analizarPgn(page, '1. e4 *')
+  await expect(page.getByText('Precisión (Stockfish, en la app)')).toBeVisible()
+  await expect(page.getByText(/Blancas: \d+% · Negras: —/)).toBeVisible()
 })

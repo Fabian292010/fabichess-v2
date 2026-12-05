@@ -99,3 +99,26 @@ test('sin WebGL, cae a 2D con aviso visible', async ({ page }) => {
   await expect(page.locator('[data-board="3d"]')).toHaveCount(0)
   await expect(page.getByText(/sin WebGL/i)).toBeVisible()
 })
+
+test('fallo de carga de texturas: aviso visible con Reintentar', async ({
+  page,
+}) => {
+  // M-3: si los SVG Neo no cargan, el tablero avisa y ofrece
+  // Reintentar en vez de quedarse vacío en silencio.
+  await page.route('**/pieces/neo/*.svg', (route) => route.abort())
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Vista 3D' }).click()
+  await expect(page.locator('[data-board="3d"]')).toBeVisible()
+  await expect(page.getByRole('alert')).toContainText(
+    /no se pudieron cargar las piezas 3D/i,
+  )
+  await expect(
+    page.getByRole('button', { name: 'Reintentar' }),
+  ).toBeVisible()
+  // Reintentar vuelve a intentar la carga: con los SVG aún abortados,
+  // el aviso sigue ahí (el reintento re-ejecuta el cargador).
+  await page.getByRole('button', { name: 'Reintentar' }).click()
+  await expect(page.getByRole('alert')).toContainText(
+    /no se pudieron cargar las piezas 3D/i,
+  )
+})

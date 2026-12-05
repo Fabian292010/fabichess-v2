@@ -36,6 +36,7 @@
 // `__MOCK_ANALYZE_DELAY_MS` retrasa `analyze_position`,
 // `__MOCK_NEWGAME_DELAY_MS` retrasa `new_game`,
 // `__MOCK_NEWGAME_FAIL_ONCE` hace fallar una sola vez `new_game`,
+// `__MOCK_SAVE_FAIL_ONCE` hace fallar una sola vez `save_progress`,
 // `__MOCK_ANALYZE_FAIL_ONCE` hace fallar una sola vez
 // `analyze_position`, `__MOCK_LEGAL_MOVES_DELAY_MS` retrasa
 // `legal_moves` y `__MOCK_CLASSIFY_SIGN` fija el signo que devuelve
@@ -140,6 +141,7 @@ export const mockTauriInit =
   // `puzzles.rs` (las jugadas del usuario van en los índices pares de
   // la solución; las impares son respuestas del rival).
   'const __checkSolution = (puzzle, moves) => {\n' +
+  '  if (puzzle.solution.length === 0) return "failed";\n' +
   '  const esperadas = Math.ceil(puzzle.solution.length / 2);\n' +
   '  if (moves.length > esperadas) return "failed";\n' +
   '  for (let i = 0; i < moves.length; i++) {\n' +
@@ -252,6 +254,10 @@ export const mockTauriInit =
   '      return __getPlanDay(args.day);\n' +
   '    }\n' +
   "    if (cmd === 'save_progress') {\n" +
+  "      if (window.__MOCK_SAVE_FAIL_ONCE) {\n" +
+  "        window.__MOCK_SAVE_FAIL_ONCE = false;\n" +
+  "        throw new Error('fallo simulado al guardar el progreso');\n" +
+  "      }\n" +
   '      __progress = args.progress;\n' +
   '      return null;\n' +
   '    }\n' +

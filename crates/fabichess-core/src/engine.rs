@@ -73,6 +73,13 @@ pub struct EvalInfo {
 /// [`DEFAULT_DEPTH`] con una sola variante.
 pub trait EngineAdapter {
     /// Evalúa `fen` a `depth` con `multipv` variantes y devuelve la mejor.
+    ///
+    /// Limitación: solo se conserva la información de `multipv=1`.
+    /// Las líneas `info` de otras variantes se descartan y `EvalInfo`
+    /// no tiene campo para líneas extra, así que un llamador con
+    /// `multipv > 1` recibe los datos de la primera variante sin
+    /// señal de que pidió más. MultiPV necesita un cambio de forma
+    /// de `EvalInfo` (trampa para el Lab de la Fase 2, Task 20).
     fn analyze(&mut self, fen: &str, depth: u8, multipv: u8) -> Result<EvalInfo, EngineError>;
 
     /// Mejor jugada para `fen` a profundidad [`DEFAULT_DEPTH`].

@@ -16,7 +16,7 @@
 // Sin WebGL, el componente cae a Board2D con un aviso visible. Solo usa
 // funciones WebGL1-compatibles (materiales estándar, sin compute ni
 // render targets múltiples), seguro para WKWebView.
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { JSX } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
@@ -187,8 +187,12 @@ export default function Board3D({
   const legalesRef = useRef(new Map<string, string>())
   const [sinWebGL, setSinWebGL] = useState(false)
   const [texturasListas, setTexturasListas] = useState(false)
+  const [texturasFallidas, setTexturasFallidas] = useState(false)
   const [seleccion, setSeleccion] = useState<string | null>(null)
   const [legales, setLegales] = useState(new Map<string, string>())
+  // Número de serie de los intentos de carga: un intento viejo en
+  // vuelo (p. ej. tras un Reintentar) no pisa el resultado del nuevo.
+  const intentoCargaRef = useRef(0)
 
   useEffect(() => {
     onMoveRef.current = onMove
@@ -453,9 +457,14 @@ export default function Board3D({
     actualizarProyeccion()
   }, [orientation])
 
-  // Carga las 12 texturas Neo una sola vez.
-  useEffect(() => {
-    let viva = true
+  // Carga las 12 texturas Neo una sola vez (o de nuevo al reintentar
+  // tras un fallo): sin ellas no hay piezas que mostrar y el tablero
+  // queda vacío, así que el fallo se avisa en la vista con Reintentar
+  // (M-3). Antes el `.catch` tragaba el fallo y el comentario
+  // afirmaba que el aviso lo daba GameView, que nunca lo dio.
+  const cargarTexturas = useCallback((): void => {
+    const intento = ++intentoCargaRef.current
+    setTexturasFallidas(false)
     const codigos = [
       'wP', 'wN', 'wB', 'wR', 'wQ', 'wK',
       'bP', 'bN', 'bB', 'bR', 'bQ', 'bK',
@@ -467,21 +476,21 @@ export default function Board3D({
       }),
     )
       .then((pares) => {
-        if (!viva) return
+        if (intento !== intentoCargaRef.current) return
         for (const [codigo, textura] of pares) {
           texturasRef.current.set(codigo, textura)
         }
         setTexturasListas(true)
       })
       .catch(() => {
-        // Sin texturas no hay piezas que mostrar; el tablero 3D queda
-        // vacío en vez de inventar piezas. El aviso lo da el fallback
-        // de la Task 7 (GameView) con Reintentar; aquí no se recarga.
+        if (intento !== intentoCargaRef.current) return
+        setTexturasFallidas(true)
       })
-    return () => {
-      viva = false
-    }
   }, [])
+
+  useEffect(() => {
+    cargarTexturas()
+  }, [cargarTexturas])
 
   // Pide las jugadas legales al core para el FEN actual (siempre con el
   // FEN actual, nunca uno viejo). Sin sesión o sin respuesta, no hay
@@ -609,6 +618,14 @@ export default function Board3D({
       data-legales={legales.size}
       ref={contenedorRef}
     >
+      {texturasFallidas ? (
+        <p className="aviso-webgl" role="alert">
+          No se pudieron cargar las piezas 3D.{' '}
+          <button type="button" onClick={cargarTexturas}>
+            Reintentar
+          </button>
+        </p>
+      ) : null}
       <canvas ref={lienzoRef} className="board3d-lienzo" />
       <div className="board3d-cuadricula" aria-hidden="true">
         {squares.map((square) => {

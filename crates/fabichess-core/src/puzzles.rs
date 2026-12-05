@@ -66,7 +66,13 @@ pub enum PuzzleVerdict {
 /// - Alguna jugada distinta de la solución → `Failed`.
 /// - Todas las jugadas del usuario de la solución → `Solved`.
 /// - Más jugadas que las de la solución → `Failed`.
+/// - Solución vacía → `Failed`: un puzzle sin solución no se puede
+///   resolver; sin esta guardia, `check_solution(&p, &[])` daba
+///   `Solved` por construcción (M-7).
 pub fn check_solution<S: AsRef<str>>(puzzle: &Puzzle, moves: &[S]) -> PuzzleVerdict {
+    if puzzle.solution.is_empty() {
+        return PuzzleVerdict::Failed;
+    }
     let esperadas = puzzle.solution.len().div_ceil(2);
     if moves.len() > esperadas {
         return PuzzleVerdict::Failed;

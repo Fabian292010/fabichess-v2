@@ -29,7 +29,7 @@ use std::path::{Path, PathBuf};
 
 use rusqlite::{params, Connection};
 
-use crate::plan::{level_for_xp, parse_iso_date, streak_days, today_iso, Progress};
+use crate::plan::{level_for_xp, parse_iso_date, streak_days, today_iso, Progress, PLAN_DAYS};
 
 /// Versión del esquema que crea este módulo.
 pub const SCHEMA_VERSION: i64 = 1;
@@ -71,6 +71,9 @@ pub enum DbError {
     /// Fecha de finalización inválida (`YYYY-MM-DD`).
     #[error("fecha inválida: {0} (se esperaba YYYY-MM-DD)")]
     FechaInvalida(String),
+    /// Día del plan fuera de 1..=84.
+    #[error("día fuera del plan: {0} (1-84)")]
+    DiaInvalido(u8),
 }
 
 /// Resultado de la capa de datos.
@@ -182,9 +185,21 @@ pub fn completion_dates(db_path: &Path) -> DbResult<Vec<String>> {
 ///   a hoy (ver `streak_days` en `plan.rs`);
 /// - el nivel se recalcula desde el XP (`xp / 100 + 1`).
 ///
+/// Rechaza el progreso con `day` fuera de 1..=84 o con cualquier
+/// entrada de `completed_days` fuera de 1..=84 (I-1): un día inválido
+/// nunca se escribe en la DB.
+///
 /// Todo se escribe en una sola transacción: si falla a mitad, nada
 /// queda a medias (ni días registrados sin su fila de `progress`).
 pub fn save_progress(db_path: &Path, progress: &Progress) -> DbResult<Progress> {
+    if !(1..=PLAN_DAYS).contains(&progress.day) {
+        return Err(DbError::DiaInvalido(progress.day));
+    }
+    for day in &progress.completed_days {
+        if !(1..=PLAN_DAYS).contains(day) {
+            return Err(DbError::DiaInvalido(*day));
+        }
+    }
     let mut conn = open(db_path)?;
     let tx = conn.transaction()?;
     let hoy = today_iso();

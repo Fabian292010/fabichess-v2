@@ -24,6 +24,17 @@ fn sidecar_ausente_da_error_con_reintento() {
 }
 
 #[test]
+fn fen_sintacticamente_invalido_da_error_tipado() {
+    // M-10: `analyze` rechaza el FEN antes de hablar con el motor.
+    let mut engine = StockfishEngine::spawn().unwrap();
+    let err = engine.analyze("no-es-un-fen", 13, 1).unwrap_err();
+    assert!(
+        matches!(err, EngineError::InvalidFen(_)),
+        "FEN inválido: {err:?}"
+    );
+}
+
+#[test]
 fn best_move_devuelve_el_mate() {
     let mut engine = StockfishEngine::spawn().unwrap();
     assert_eq!(engine.best_move(MATE_EN_1).unwrap(), "e7g7");

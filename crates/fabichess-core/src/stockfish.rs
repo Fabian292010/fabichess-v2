@@ -160,6 +160,12 @@ impl StockfishEngine {
 }
 
 impl EngineAdapter for StockfishEngine {
+    /// Evalúa `fen` a `depth` con `multipv` variantes y devuelve la mejor.
+    ///
+    /// Solo se conserva la información de `multipv=1` (`parse_info`
+    /// devuelve `None` para cualquier línea `info` con `multipv != 1`):
+    /// con `multipv > 1` el motor recibe la opción, pero el resultado
+    /// es el de la primera variante (ver `EngineAdapter::analyze`).
     fn analyze(&mut self, fen: &str, depth: u8, multipv: u8) -> Result<EvalInfo, EngineError> {
         // El FEN se valida (sintaxis) con el dominio (Task 2) antes de hablar
         // con el motor. No se exige legalidad completa: Stockfish acepta

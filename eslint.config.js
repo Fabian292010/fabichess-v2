@@ -2,7 +2,7 @@ import js from '@eslint/js'
 import tseslint from 'typescript-eslint'
 
 export default tseslint.config(
-  { ignores: ['dist', 'node_modules', 'src-tauri'] },
+  { ignores: ['dist', 'node_modules', 'src-tauri', 'target'] },
   js.configs.recommended,
   ...tseslint.configs.recommendedTypeChecked,
   // La propia config no forma parte del proyecto TS: sin reglas con tipos.

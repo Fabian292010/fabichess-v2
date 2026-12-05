@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "@fontsource/oswald": "^5.3.0",
     "@tauri-apps/api": "^2.13.0",
     "chess.js": "^1.4.0",
     "chessground": "^9.2.1",

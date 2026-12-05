@@ -161,3 +161,41 @@ test('Aurelio aparece junto al tablero en la partida', async ({ page }) => {
   await expect(coach).toContainText('Gambito de Dama')
   await expect(coach).toContainText('Tu libro sugiere: d4')
 })
+
+test('cambiar de color en mitad de partida no descarta la partida', async ({
+  page,
+}) => {
+  // I-2: los botones de color se deshabilitan mientras hay partida en
+  // curso (historial no vacío y sin resultado); sin el fix, el clic
+  // en «Negras» reseteaba FEN e historial sin confirmación.
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Jugar contra Stockfish' }).click()
+  await page
+    .locator('[data-square="d2"]')
+    .dragTo(page.locator('[data-square="d4"]'), { force: true })
+  await expect(page.locator('[data-move-list]')).toContainText(/1\. d4 \S+/)
+  await expect(
+    page.getByRole('button', { name: 'Negras', exact: true }),
+  ).toBeDisabled()
+  await expect(
+    page.getByRole('button', { name: 'Blancas', exact: true }),
+  ).toBeDisabled()
+  // La partida sobrevive: el historial sigue ahí.
+  await expect(page.locator('[data-move-list]')).toContainText(/1\. d4 \S+/)
+})
+
+test('cambiar de color vuelve a habilitarse al terminar la partida', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Jugar contra Stockfish' }).click()
+  await page
+    .locator('[data-square="d2"]')
+    .dragTo(page.locator('[data-square="d4"]'), { force: true })
+  await expect(page.locator('[data-move-list]')).toContainText(/1\. d4 \S+/)
+  await page.getByRole('button', { name: 'Rendirse' }).click()
+  await expect(page.locator('[data-resultado]')).toContainText(/rendiste/i)
+  await expect(
+    page.getByRole('button', { name: 'Negras', exact: true }),
+  ).toBeEnabled()
+})

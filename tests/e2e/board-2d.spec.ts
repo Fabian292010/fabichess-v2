@@ -42,3 +42,30 @@ test('soltar en casilla ilegal rebota', async ({ page }) => {
     .dragTo(page.locator('[data-square="e5"]'), { force: true })
   await expect(page.locator('[data-square="e2"] [data-piece="wP"]')).toBeVisible()
 })
+
+test('el título usa la fuente Oswald cargada', async ({ page }) => {
+  // M-5: Oswald está empaquetada (`@fontsource/oswald`, peso 700, el
+  // que usa `.titulo`): tras `document.fonts.ready` hay una cara
+  // Oswald cargada de verdad, no solo referenciada en el CSS.
+  // (`document.fonts.check()` no sirve de pin: devuelve true aunque
+  // la familia no tenga ninguna @font-face registrada.)
+  await page.goto('/')
+  await page.evaluate(() => document.fonts.ready)
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          [...document.fonts].some(
+            (cara) => cara.family === 'Oswald' && cara.status === 'loaded',
+          ),
+      ),
+    )
+    .toBe(true)
+  const familia = await page.evaluate(
+    () =>
+      getComputedStyle(
+        document.querySelector('.titulo') as HTMLElement,
+      ).fontFamily,
+  )
+  expect(familia).toContain('Oswald')
+})

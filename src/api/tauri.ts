@@ -5,6 +5,11 @@
 
 import { invoke } from '@tauri-apps/api/core'
 
+// Posición inicial estándar, única copia (M-6): la usan el tablero
+// libre (`App.tsx`) y la partida contra Stockfish (`GameView.tsx`).
+export const FEN_INICIAL =
+  'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
+
 export type EvalInfo = {
   scoreCp: number | null
   mateIn: number | null

@@ -177,6 +177,28 @@ fn fecha_imposible_se_rechaza() {
 }
 
 #[test]
+fn save_progress_rechaza_dias_fuera_del_plan() {
+    // I-1: `day` fuera de 1..=84 y cualquier entrada de
+    // `completed_days` fuera de 1..=84 se rechazan con error, en vez
+    // de guardarse y corromper el progreso.
+    let dir = tempfile::tempdir().unwrap();
+    let ruta = dir.path().join("app.db");
+    let progreso = Progress {
+        day: 0,
+        ..Progress::default()
+    };
+    assert!(save_progress(&ruta, &progreso).is_err());
+    let progreso2 = Progress {
+        day: 1,
+        completed_days: vec![200],
+        ..Progress::default()
+    };
+    assert!(save_progress(&ruta, &progreso2).is_err());
+    // Nada se guardó: la carga sigue devolviendo el progreso por defecto.
+    assert_eq!(load_progress(&ruta).unwrap(), Progress::default());
+}
+
+#[test]
 fn progreso_se_guarda_y_se_carga() {
     let dir = tempfile::tempdir().unwrap();
     let ruta = dir.path().join("app.db");

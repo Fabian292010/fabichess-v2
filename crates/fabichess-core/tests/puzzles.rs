@@ -62,3 +62,18 @@ fn sin_jugadas_esta_en_curso_y_de_mas_es_fallo() {
         PuzzleVerdict::Failed
     );
 }
+
+#[test]
+fn puzzle_sin_solucion_nunca_se_resuelve() {
+    // M-7: con la solución vacía no hay jugadas que verificar; sin la
+    // guardia, `check_solution(&p, &[])` daba `Solved` por construcción.
+    let p = Puzzle {
+        id: "vacio".into(),
+        fen: "8/8/8/8/8/8/8/8 w - - 0 1".into(),
+        solution: vec![],
+        themes: vec![],
+        rating: 900,
+    };
+    assert_eq!(check_solution(&p, &[] as &[&str]), PuzzleVerdict::Failed);
+    assert_eq!(check_solution(&p, &["e4"]), PuzzleVerdict::Failed);
+}
