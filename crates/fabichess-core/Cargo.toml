@@ -1,0 +1,8 @@
+[package]
+name = "fabichess-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Núcleo de FabiChess v2: reglas de ajedrez, motores, datos y coach"
+
+[dependencies]

@@ -1,0 +1,17 @@
+[package]
+name = "fabichess"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "FabiChess v2: app nativa de entrenamiento de ajedrez (Tauri 2)"
+
+[lib]
+name = "fabichess"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = "2"
+
+[dependencies]
+tauri = "2"
+fabichess-core = { path = "../crates/fabichess-core" }

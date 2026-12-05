@@ -1,0 +1,77 @@
+/* FabiChess v2 — tokens de diseño: oscuro cinematográfico. */
+
+:root {
+  /* Fondo azul marino / negro. */
+  --color-bg: #050914;
+  --color-bg-elevado: #0a1128;
+  /* Botón principal naranja vivo, con texto casi negro. */
+  --color-primary: #ff7a00;
+  --color-primary-hover: #ff8c1f;
+  --color-primary-text: #14100a;
+  /* Títulos blancos grandes y condensados. */
+  --color-text: #ffffff;
+  --color-text-secundario: #c3cad9;
+  /* Paneles de cristal oscuro. */
+  --color-panel: rgb(13 22 48 / 0.72);
+  --color-borde: rgb(255 255 255 / 0.12);
+  --font-titulo: 'Oswald', 'Archivo Narrow', 'Arial Narrow', sans-serif;
+  --font-cuerpo: system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-cuerpo);
+}
+
+#root {
+  min-height: 100vh;
+}
+
+.app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  padding: 2rem;
+  text-align: center;
+}
+
+.titulo {
+  margin: 0;
+  font-family: var(--font-titulo);
+  font-size: 3.5rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--color-text);
+}
+
+.subtitulo {
+  margin: 0;
+  color: var(--color-text-secundario);
+}
+
+.btn-primary {
+  padding: 0.75rem 1.75rem;
+  border: none;
+  border-radius: 0.5rem;
+  background: var(--color-primary);
+  color: var(--color-primary-text);
+  font-family: var(--font-cuerpo);
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-primary:hover {
+  background: var(--color-primary-hover);
+}
