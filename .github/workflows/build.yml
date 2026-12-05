@@ -88,11 +88,17 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
       - uses: android-actions/setup-android@v3
+        with:
+          # La accion instala por defecto el paquete `tools`, que Google
+          # elimino del repositorio del SDK: `sdkmanager tools` falla con
+          # "Failed to find package 'tools'". Con `packages: ''` no instala
+          # nada (los pasos siguientes instalan lo que el build necesita).
+          packages: ''
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android, armv7-linux-androideabi, i686-linux-android, x86_64-linux-android
