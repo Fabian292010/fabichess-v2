@@ -6,3 +6,5 @@ src-tauri/gen/
 .DS_Store
 tsconfig.tsbuildinfo
 src-tauri/binaries/
+test-results/
+playwright-report/

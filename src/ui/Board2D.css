@@ -1,0 +1,74 @@
+/* Tablero 2D: tamaño, cuadrícula de testeo y piezas Neo. */
+
+.board2d {
+  position: relative;
+  width: min(92vw, 560px);
+  aspect-ratio: 1 / 1;
+}
+
+.board2d-tablero {
+  position: absolute;
+  inset: 0;
+}
+
+/* Gancho de testeo: cuadrícula transparente sobre el tablero con una
+   celda por casilla. Sin eventos (pasan a chessground) y sin contenido
+   visible; solo expone `data-square` y `data-piece` a los tests e2e. */
+.board2d-cuadricula {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-rows: repeat(8, minmax(0, 1fr));
+  pointer-events: none;
+}
+
+.board2d-celda {
+  min-width: 0;
+  min-height: 0;
+  pointer-events: none;
+}
+
+.board2d-celda [data-piece] {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Piezas Neo (SVG propios en public/pieces/neo/). */
+.cg-wrap piece.pawn.white {
+  background-image: url('/pieces/neo/wP.svg');
+}
+.cg-wrap piece.knight.white {
+  background-image: url('/pieces/neo/wN.svg');
+}
+.cg-wrap piece.bishop.white {
+  background-image: url('/pieces/neo/wB.svg');
+}
+.cg-wrap piece.rook.white {
+  background-image: url('/pieces/neo/wR.svg');
+}
+.cg-wrap piece.queen.white {
+  background-image: url('/pieces/neo/wQ.svg');
+}
+.cg-wrap piece.king.white {
+  background-image: url('/pieces/neo/wK.svg');
+}
+.cg-wrap piece.pawn.black {
+  background-image: url('/pieces/neo/bP.svg');
+}
+.cg-wrap piece.knight.black {
+  background-image: url('/pieces/neo/bN.svg');
+}
+.cg-wrap piece.bishop.black {
+  background-image: url('/pieces/neo/bB.svg');
+}
+.cg-wrap piece.rook.black {
+  background-image: url('/pieces/neo/bR.svg');
+}
+.cg-wrap piece.queen.black {
+  background-image: url('/pieces/neo/bQ.svg');
+}
+.cg-wrap piece.king.black {
+  background-image: url('/pieces/neo/bK.svg');
+}
