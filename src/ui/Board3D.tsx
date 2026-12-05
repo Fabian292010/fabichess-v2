@@ -24,7 +24,11 @@ import { Chess } from 'chess.js'
 import { legalMoves } from '../api/tauri'
 import Board2D, { piecesFromFen } from './Board2D'
 import type { BoardOrientation } from './Board2D'
-import { webglDisponible, prefiereMovimientoReducido } from './webgl'
+import {
+  webglDisponible,
+  prefiereMovimientoReducido,
+  suscribirMovimientoReducido,
+} from './webgl'
 import './Board3D.css'
 
 export type Board3DProps = {
@@ -261,6 +265,11 @@ export default function Board3D({
     // Sin inercia si el usuario prefiere movimiento reducido: la
     // cámara se detiene al soltar, sin deslizamiento.
     controles.enableDamping = !prefiereMovimientoReducido()
+    // El ajuste del SO se observa en vivo: si cambia a mitad de
+    // sesión, la inercia se apaga o se enciende sin recargar.
+    const dejarDeObservar = suscribirMovimientoReducido((reducido) => {
+      controles.enableDamping = !reducido
+    })
     controles.enablePan = false
     controles.minDistance = 6
     controles.maxDistance = 20
@@ -410,6 +419,7 @@ export default function Board3D({
     actualizarProyeccion()
 
     return () => {
+      dejarDeObservar()
       cancelAnimationFrame(escenaActual.animacion)
       observador.disconnect()
       controles.removeEventListener('end', actualizarProyeccion)

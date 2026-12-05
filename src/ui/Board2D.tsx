@@ -19,7 +19,7 @@ import { Chessground } from 'chessground'
 import type { Dests, Key } from 'chessground/types'
 import { Chess } from 'chess.js'
 import { legalMoves } from '../api/tauri'
-import { prefiereMovimientoReducido } from './webgl'
+import { prefiereMovimientoReducido, suscribirMovimientoReducido } from './webgl'
 import 'chessground/assets/chessground.base.css'
 import 'chessground/assets/chessground.brown.css'
 import './Board2D.css'
@@ -178,7 +178,13 @@ export default function Board2D({
       premovable: { enabled: false },
     })
     apiRef.current = api
+    // El ajuste del SO se observa en vivo: si cambia a mitad de
+    // sesión, la animación se apaga o se enciende sin recargar.
+    const dejarDeObservar = suscribirMovimientoReducido((reducido) => {
+      api.set({ animation: { enabled: !reducido } })
+    })
     return () => {
+      dejarDeObservar()
       api.destroy()
       apiRef.current = null
     }

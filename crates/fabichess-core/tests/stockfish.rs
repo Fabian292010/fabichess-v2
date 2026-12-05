@@ -30,6 +30,41 @@ fn best_move_devuelve_el_mate() {
 }
 
 #[test]
+#[cfg(unix)]
+fn handshake_contra_hijo_muerto_da_error_tipado() {
+    // `/bin/true` sale al instante y cierra su salida: el handshake
+    // habla con un hijo muerto. Da el error tipado de protocolo,
+    // igual que `analyze()`/`send()`.
+    let err = StockfishEngine::spawn_from("/bin/true").unwrap_err();
+    assert!(
+        matches!(err, EngineError::Protocol(_)),
+        "handshake contra hijo muerto: {err:?}"
+    );
+}
+
+#[test]
+#[cfg(unix)]
+fn handshake_en_la_ventana_de_volcado_da_error_tipado() {
+    // Hijo que lee una línea, cierra su stdout y sigue vivo 5 s: es
+    // la ventana de volcado de núcleo (tuberías cerradas, `try_wait()`
+    // aún ve vivo al hijo). Antes daba el `HandshakeFailed` pelado;
+    // ahora da el error tipado de protocolo, igual que
+    // `analyze()`/`send()`. Al fallar el handshake la instancia se
+    // destruye y mata al hijo, así que el `sleep` nunca se agota.
+    use std::os::unix::fs::PermissionsExt;
+    let ruta =
+        std::env::temp_dir().join(format!("fabichess-hijo-muerto-{}.sh", std::process::id()));
+    std::fs::write(&ruta, "#!/bin/sh\nread linea\nexec 1>&-\nsleep 5\n").unwrap();
+    std::fs::set_permissions(&ruta, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let err = StockfishEngine::spawn_from(&ruta).unwrap_err();
+    let _ = std::fs::remove_file(&ruta);
+    assert!(
+        matches!(err, EngineError::Protocol(_)),
+        "handshake en la ventana de volcado: {err:?}"
+    );
+}
+
+#[test]
 fn posicion_ilegal_el_motor_muere_y_da_error_tipado() {
     // El FEN del plan: el bando que NO mueve está en jaque. Stockfish 17.1
     // (AVX2 y SSE41-popcnt) muere con SIGSEGV al buscar en él. El

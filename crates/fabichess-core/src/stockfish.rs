@@ -136,12 +136,20 @@ impl StockfishEngine {
     }
 
     /// Lee líneas hasta encontrar exactamente `needle`.
+    ///
+    /// EOF es el hijo cerrando su salida (murió): mismo error tipado
+    /// de protocolo que `analyze()` da en su lectura, y cubre la
+    /// ventana de volcado de núcleo en la que `try_wait()` aún ve
+    /// vivo al hijo. Solo el tope de 1000 líneas sin `needle` (hijo
+    /// vivo que no habla UCI) sigue siendo `HandshakeFailed`.
     fn read_until(&mut self, needle: &str) -> Result<(), EngineError> {
         let mut line = String::new();
         for _ in 0..1000 {
             line.clear();
             if self.stdout.read_line(&mut line)? == 0 {
-                return Err(EngineError::HandshakeFailed);
+                return Err(EngineError::Protocol(
+                    "el motor cerró la salida".to_string(),
+                ));
             }
             if line.trim() == needle {
                 return Ok(());

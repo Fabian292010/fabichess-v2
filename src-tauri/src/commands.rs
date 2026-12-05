@@ -106,28 +106,34 @@ pub fn make_move(
     Ok(result)
 }
 
+/// Nombre del binario sidecar para `(sistema, arquitectura)`, según la
+/// convención de Tauri (`stockfish-<triple>`, con `.exe` en Windows).
+/// Función pura para pinchar los nombres en tests: en Android y otros
+/// sistemas no hay sidecar (`None`, se cae en `spawn()`).
+fn sidecar_name_for(os: &str, arch: &str) -> Option<&'static str> {
+    match (os, arch) {
+        ("linux", "x86_64") => Some("stockfish-x86_64-unknown-linux-gnu"),
+        ("linux", "aarch64") => Some("stockfish-aarch64-unknown-linux-gnu"),
+        ("windows", "x86_64") => Some("stockfish-x86_64-pc-windows-msvc.exe"),
+        ("windows", "aarch64") => Some("stockfish-aarch64-pc-windows-msvc.exe"),
+        ("macos", "aarch64") => Some("stockfish-aarch64-apple-darwin"),
+        ("macos", "x86_64") => Some("stockfish-x86_64-apple-darwin"),
+        _ => None,
+    }
+}
+
+/// Nombre del sidecar para la plataforma de compilación.
+fn sidecar_name() -> Option<&'static str> {
+    sidecar_name_for(std::env::consts::OS, std::env::consts::ARCH)
+}
+
 /// Ruta del sidecar empaquetado (`resource_dir/binaries/...`), si existe.
 ///
 /// En desarrollo no existe y se usa `StockfishEngine::spawn()` (rutas de
-/// desarrollo y `PATH`). El nombre sigue la convención de Tauri
-/// (`stockfish-<triple>`, con `.exe` en Windows); en Android no hay
-/// sidecar (ver `tauri.android.conf.json`) y se cae en `spawn()`.
+/// desarrollo y `PATH`). En Android no hay sidecar (ver
+/// `tauri.android.conf.json`) y se cae en `spawn()`.
 fn sidecar_path(app: &AppHandle) -> Option<PathBuf> {
-    let name = if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
-        "stockfish-x86_64-unknown-linux-gnu"
-    } else if cfg!(all(target_os = "linux", target_arch = "aarch64")) {
-        "stockfish-aarch64-unknown-linux-gnu"
-    } else if cfg!(all(target_os = "windows", target_arch = "x86_64")) {
-        "stockfish-x86_64-pc-windows-msvc.exe"
-    } else if cfg!(all(target_os = "windows", target_arch = "aarch64")) {
-        "stockfish-aarch64-pc-windows-msvc.exe"
-    } else if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
-        "stockfish-aarch64-apple-darwin"
-    } else if cfg!(all(target_os = "macos", target_arch = "x86_64")) {
-        "stockfish-x86_64-apple-darwin"
-    } else {
-        return None;
-    };
+    let name = sidecar_name()?;
     let path = app.path().resource_dir().ok()?.join("binaries").join(name);
     path.is_file().then_some(path)
 }
@@ -301,4 +307,52 @@ pub fn load_progress(app: AppHandle) -> Progress {
         return Progress::default();
     };
     core_load_progress(&path).unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sidecar_name_cubre_los_seis_triples_tauri() {
+        assert_eq!(
+            sidecar_name_for("linux", "x86_64"),
+            Some("stockfish-x86_64-unknown-linux-gnu")
+        );
+        assert_eq!(
+            sidecar_name_for("linux", "aarch64"),
+            Some("stockfish-aarch64-unknown-linux-gnu")
+        );
+        assert_eq!(
+            sidecar_name_for("windows", "x86_64"),
+            Some("stockfish-x86_64-pc-windows-msvc.exe")
+        );
+        assert_eq!(
+            sidecar_name_for("windows", "aarch64"),
+            Some("stockfish-aarch64-pc-windows-msvc.exe")
+        );
+        assert_eq!(
+            sidecar_name_for("macos", "aarch64"),
+            Some("stockfish-aarch64-apple-darwin")
+        );
+        assert_eq!(
+            sidecar_name_for("macos", "x86_64"),
+            Some("stockfish-x86_64-apple-darwin")
+        );
+    }
+
+    #[test]
+    fn sidecar_name_sin_sidecar_en_android_y_otros() {
+        assert_eq!(sidecar_name_for("android", "aarch64"), None);
+        assert_eq!(sidecar_name_for("linux", "riscv64"), None);
+        assert_eq!(sidecar_name_for("freebsd", "x86_64"), None);
+    }
+
+    #[test]
+    fn sidecar_name_usa_la_plataforma_de_compilacion() {
+        assert_eq!(
+            sidecar_name(),
+            sidecar_name_for(std::env::consts::OS, std::env::consts::ARCH)
+        );
+    }
 }
