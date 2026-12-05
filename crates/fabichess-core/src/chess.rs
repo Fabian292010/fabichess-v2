@@ -31,6 +31,19 @@ fn parse_fen(fen: &str) -> Result<Chess, ChessError> {
         .map_err(|_| ChessError::InvalidFen(fen.to_string()))
 }
 
+/// Comprueba que `fen` tiene sintaxis FEN válida, sin exigir legalidad
+/// completa de la posición.
+///
+/// El motor acepta posiciones que `parse_fen` rechazaría, como un mate en 1
+/// con el bando en jaque distinto del bando que mueve (`6k1/5Q2/6K1/...
+/// w - - 0 1`): imposible en una partida real. Ojo: Stockfish 17.1 muere
+/// con SIGSEGV al buscar en esa clase de posiciones (ver el test
+/// `posicion_ilegal_el_motor_muere_y_da_error_tipado`); esta función solo
+/// valida la sintaxis, no promete que el motor la analice.
+pub fn valid_fen(fen: &str) -> bool {
+    Fen::from_str(fen).is_ok()
+}
+
 /// Jugadas legales de la posición dada por `fen`, en notación SAN.
 pub fn legal_moves(fen: &str) -> Result<Vec<String>, ChessError> {
     let pos = parse_fen(fen)?;

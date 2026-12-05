@@ -1,0 +1,42 @@
+use fabichess_core::engine::{EngineAdapter, EngineError};
+use fabichess_core::stockfish::StockfishEngine;
+
+// Mate en 1 legal: dama en e7, rey blanco en g6, rey negro en g8.
+// Dg7# (e7g7), protegida por el rey.
+// NOTA: el FEN del plan (`6k1/5Q2/6K1/... w - - 0 1`, dama en f7) pone al
+// rey negro en jaque con el blanco por mover: una posición imposible en
+// partida real, y Stockfish 17.1 muere con SIGSEGV al analizarla (ver
+// `posicion_ilegal_el_motor_muere_y_da_error_tipado`). Se usa la variante
+// legal equivalente, que prueba lo mismo: mate en 1 a profundidad 13.
+const MATE_EN_1: &str = "6k1/4Q3/6K1/8/8/8/8/8 w - - 0 1";
+
+#[test]
+fn stockfish_encuentra_mate_en_1() {
+    let mut engine = StockfishEngine::spawn().unwrap();
+    let info = engine.analyze(MATE_EN_1, 13, 1).unwrap();
+    assert_eq!(info.mate_in, Some(1));
+}
+
+#[test]
+fn sidecar_ausente_da_error_con_reintento() {
+    let err = StockfishEngine::spawn_from("/no/existe/stockfish").unwrap_err();
+    assert!(matches!(err, EngineError::SpawnFailed { .. }));
+}
+
+#[test]
+fn best_move_devuelve_el_mate() {
+    let mut engine = StockfishEngine::spawn().unwrap();
+    assert_eq!(engine.best_move(MATE_EN_1).unwrap(), "e7g7");
+}
+
+#[test]
+fn posicion_ilegal_el_motor_muere_y_da_error_tipado() {
+    // El FEN del plan: el bando que NO mueve está en jaque. Stockfish 17.1
+    // (AVX2 y SSE41-popcnt) muere con SIGSEGV al buscar en él. El
+    // adaptador no debe colgarse: devuelve un error tipado.
+    let mut engine = StockfishEngine::spawn().unwrap();
+    let err = engine
+        .analyze("6k1/5Q2/6K1/8/8/8/8/8 w - - 0 1", 13, 1)
+        .unwrap_err();
+    assert!(matches!(err, EngineError::Protocol(_)));
+}
